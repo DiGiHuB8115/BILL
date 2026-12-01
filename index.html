@@ -18,7 +18,7 @@
     .caps { text-transform: uppercase; }
     
     /* 2.5 Inch Thermal Receipt Print Styling */
-    #printArea { width: 2.5in; margin: 0 auto; font-family: 'Courier New', Courier, monospace; background: #fff; color: #000; padding: 10px; box-sizing: border-box; }
+    #printArea { width: 2.5in; margin: 0 auto; font-family: 'Courier New', Courier, monospace; background: #fff; color: #000; padding: 12px; box-sizing: border-box; }
     @media print {
       @page { size: 2.5in auto; margin: 0; }
       body * { visibility: hidden; }
@@ -80,9 +80,14 @@
 
   <main id="tab1" class="space-y-5">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- New Bill Form -->
+      <!-- New / Edit Bill Form -->
       <section class="lg:col-span-5 card rounded-2xl p-5">
-        <h2 class="text-base font-bold mb-4 pb-1 border-b-2 border-red-500 inline-block">Add New Bill</h2>
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 id="formHeading" class="text-base font-bold pb-1 border-b-2 border-red-500 inline-block">Add New Bill</h2>
+          <button id="openOldBillBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 hover:bg-sky-500/30 text-xs font-bold cursor-pointer">
+            📂 Old Bills / Receipt
+          </button>
+        </div>
         <form id="billForm" class="space-y-3.5">
           <div>
             <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Service Type *</label>
@@ -166,7 +171,7 @@
                 <th class="py-2.5 px-2 text-right min-w-[70px]">Charge</th>
                 <th class="py-2.5 px-2 text-right min-w-[85px]">Total</th>
                 <th class="py-2.5 px-2 text-center min-w-[75px]">Status</th>
-                <th class="py-2.5 px-2 text-center min-w-[175px]">Actions</th>
+                <th class="py-2.5 px-2 text-center min-w-[215px]">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody"></tbody>
@@ -253,7 +258,7 @@
     </section>
   </main>
 
-  <!-- Setup Tab -->
+  <!-- Setup Tab (Web App URL & Admin Security Password) -->
   <section id="tab2" class="hidden space-y-5">
     <div class="card rounded-2xl p-5 space-y-3">
       <h2 class="text-base font-bold pb-1 border-b-2 border-red-500 inline-block">Google Sheet Web App URL</h2>
@@ -264,18 +269,55 @@
         <button id="testBtn" type="button" class="card px-4 py-2 rounded-xl text-sm font-bold cursor-pointer">Test Connection</button>
       </div>
     </div>
+
+    <div class="card rounded-2xl p-5 space-y-3">
+      <h2 class="text-base font-bold pb-1 border-b-2 border-sky-500 inline-block">🔐 Edit & Delete Security Password</h2>
+      <p class="text-xs" style="color:var(--mu)">Set a password to protect editing and deleting bills (Default password: <b class="text-sky-400">1234</b>).</p>
+      <div class="flex flex-col sm:flex-row gap-2 max-w-md">
+        <input id="adminPassInp" type="password" placeholder="Enter New Password" class="inp flex-1 px-3 py-2 rounded-xl text-sm" />
+        <button id="savePassBtn" type="button" class="grad px-4 py-2 rounded-xl text-sm font-bold cursor-pointer">Update Password</button>
+      </div>
+    </div>
   </section>
+
+  <!-- Password Verification Modal for Edit & Delete -->
+  <div id="passModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-[60]">
+    <div class="bg-slate-900 border border-slate-600 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center text-white">
+        <h3 id="passModalTitle" class="text-sm font-extrabold text-amber-400">🔒 Password Required</h3>
+        <button id="closePassBtn" type="button" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer">✕</button>
+      </div>
+      <p id="passModalDesc" class="text-xs text-slate-300">Enter password to continue:</p>
+      <input id="passVerifyInp" type="password" placeholder="ENTER PASSWORD..." class="inp w-full px-4 py-3 rounded-xl text-base font-bold tracking-widest text-center border-2 border-amber-500/50 focus:border-amber-400" />
+      <div class="flex gap-2">
+        <button id="confirmPassBtn" type="button" class="grad flex-1 py-3 rounded-xl text-sm font-extrabold cursor-pointer">Verify & Proceed</button>
+        <button id="cancelPassBtn" type="button" class="card px-4 py-3 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Old Bills Lookup Modal (Search All History with Edit & Delete) -->
+  <div id="oldBillModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center text-white">
+        <h3 class="text-base font-extrabold text-sky-400">📂 Search All Old Bills & Receipts</h3>
+        <button id="closeOldBillBtn" type="button" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600">✕ Close</button>
+      </div>
+      <input id="oldBillSearch" type="text" placeholder="TYPE CONSUMER NO, PHONE, NAME, OR BILL NO..." class="inp caps w-full px-4 py-3 rounded-xl text-base font-bold border-2 border-sky-500/50 focus:border-sky-400" />
+      <div id="oldBillList" class="max-h-[60vh] overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
 
   <!-- 2.5 Inch Thermal Receipt Modal -->
   <div id="modal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
     <div class="bg-slate-800 border border-slate-600 rounded-2xl max-w-md w-full p-5 space-y-4">
       <div class="flex justify-between items-center text-white">
         <span class="text-xs font-bold uppercase tracking-wider text-sky-400">2.5" Thermal Receipt Preview</span>
-        <button id="closeBtn" type="button" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer">✕ Close</button>
+        <button id="closeBtn" type="button" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600 hover:border-slate-400">✕ Close</button>
       </div>
 
-      <!-- Actual 2.5 inch Printable Receipt Area -->
-      <div class="bg-slate-200 p-4 rounded-xl overflow-auto max-h-[65vh]">
+      <!-- Actual 2.5 inch Printable Receipt Area (Same size preserved) -->
+      <div class="bg-slate-200 p-4 rounded-xl overflow-auto max-h-[60vh] flex justify-center">
         <div id="printArea" class="shadow-md text-[11px] leading-tight">
           <div class="text-center border-b border-dashed border-black pb-2 mb-2">
             <h3 class="font-extrabold text-sm tracking-wide">DiGi HuB</h3>
@@ -289,20 +331,27 @@
         </div>
       </div>
 
-      <!-- Receipt Export & Share Buttons -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button id="printBtn" type="button" class="grad py-2 px-2 rounded-xl text-xs font-bold cursor-pointer">Print 2.5"</button>
-        <button id="pdfBtn" type="button" class="bg-rose-600 hover:bg-rose-700 text-white py-2 px-2 rounded-xl text-xs font-bold cursor-pointer">Save PDF</button>
-        <button id="jpgBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-2 rounded-xl text-xs font-bold cursor-pointer">Save JPG</button>
-        <button id="waModalBtn" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-2 rounded-xl text-xs font-bold cursor-pointer">Share PDF/WA</button>
+      <!-- Enlarged Receipt Export & Share Switches -->
+      <div class="space-y-3 pt-1">
+        <div class="grid grid-cols-3 gap-2.5">
+          <button id="printBtn" type="button" class="grad py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">🖨️ Print</button>
+          <button id="pdfBtn" type="button" class="bg-rose-600 hover:bg-rose-700 text-white py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">📄 Save PDF</button>
+          <button id="jpgBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">🖼️ Save PNG</button>
+        </div>
+        <!-- Full-Width Large High-Quality PNG Direct WhatsApp Share Button -->
+        <button id="waPngBtn" type="button" class="w-full py-4 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-base font-extrabold cursor-pointer flex items-center justify-center gap-2 shadow-xl border border-emerald-400/40 transition-transform active:scale-95">
+          📲 Share HD PNG Receipt to Customer WhatsApp
+        </button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg"></div>
+  <div id="toast" class="fixed bottom-5 right-5 z-[70] hidden px-4 py-3 rounded-xl text-sm font-bold text-white shadow-xl border border-white/20"></div>
 
   <script>
     let bills = [], url = '', activeBill = null, customServices = [], manualCharge = false, nameManual = false;
+    let editingBillNo = null, adminPass = '1234', pendingPassCallback = null;
+
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const toast = (m, t='ok') => {
@@ -313,6 +362,35 @@
       clearTimeout(b._t);
       b._t = setTimeout(() => b.classList.add('hidden'), 3000);
     };
+
+    function requestPassword(actionLabel, callback) {
+      pendingPassCallback = callback;
+      $('passModalTitle').textContent = `🔒 Password Required (${actionLabel})`;
+      $('passModalDesc').textContent = `Enter security password to ${actionLabel.toLowerCase()} this bill:`;
+      $('passVerifyInp').value = '';
+      $('passModal').classList.remove('hidden');
+      $('passModal').classList.add('flex');
+      setTimeout(() => $('passVerifyInp').focus(), 50);
+    }
+
+    function closePasswordModal() {
+      $('passModal').classList.add('hidden');
+      $('passModal').classList.remove('flex');
+      pendingPassCallback = null;
+    }
+
+    function verifyPasswordAndRun() {
+      const entered = $('passVerifyInp').value;
+      if (entered === adminPass) {
+        const cb = pendingPassCallback;
+        closePasswordModal();
+        if (typeof cb === 'function') cb();
+      } else {
+        toast('Incorrect password! Access denied.', 'err');
+        $('passVerifyInp').value = '';
+        $('passVerifyInp').focus();
+      }
+    }
 
     function updateClock() {
       const el = $('clock');
@@ -358,34 +436,44 @@
     function sendWhatsApp(b) {
       const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0ABill Amount: ₹${(+b.billAmount).toFixed(2)}%0AService Charge: ₹${(+b.serviceCharge).toFixed(2)}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*%0AThank you!`;
       const phone = String(b.phoneNumber || '').replace(/\D/g, '');
-      window.open(phone.length === 10 ? `https://api.whatsapp.com/send?phone=91${phone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`, '_blank');
+      const waTarget = phone.length === 10 ? `https://api.whatsapp.com/send?phone=91${phone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
+      window.open(waTarget, '_blank');
     }
 
-    async function shareReceiptPDF(b) {
+    async function shareReceiptPNG(b) {
       if (!b) return;
       try {
-        const canvas = await html2canvas($('printArea'), { scale: 3, backgroundColor: '#ffffff' });
-        const imgData = canvas.toDataURL('image/png');
-        const { jsPDF } = window.jspdf;
-        const pdfWidth = 63.5;
-        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, pdfHeight] });
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-        const fileName = `${b.billNo || 'Receipt'}_${String(b.customerName || '').toUpperCase()}.pdf`;
-        const pdfBlob = pdf.output('blob');
-        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+        toast('Generating HD PNG Receipt...');
+        const canvas = await html2canvas($('printArea'), { scale: 4, backgroundColor: '#ffffff', useCORS: true });
+        const fileName = `${b.billNo || 'Receipt'}_${String(b.customerName || '').toUpperCase()}.png`;
+        const phone = String(b.phoneNumber || '').replace(/\D/g, '');
+        const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*`;
+        const waDirectUrl = phone.length === 10 ? `https://api.whatsapp.com/send?phone=91${phone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
 
+        if (navigator.clipboard && window.ClipboardItem) {
+          try {
+            const clipBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipBlob })]);
+          } catch (e) {}
+        }
+
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        const file = new File([blob], fileName, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
             title: `DiGi HuB Receipt - ${b.billNo}`,
-            text: `Receipt for ${String(b.customerName || '').toUpperCase()} (₹${(+b.totalAmount).toFixed(2)})`
+            text: `Receipt for ${String(b.customerName || '').toUpperCase()} (${phone || 'Customer'})`
           });
-          toast('PDF Shared!');
+          toast('HD PNG Shared!');
         } else {
-          pdf.save(fileName);
-          sendWhatsApp(b);
-          toast('PDF downloaded! Opening WhatsApp...');
+          window.open(waDirectUrl, '_blank');
+          toast('HD PNG saved & copied! Paste (Ctrl+V) in customer WhatsApp.');
         }
       } catch (err) {
         sendWhatsApp(b);
@@ -413,6 +501,7 @@
       try {
         bills = JSON.parse(localStorage.getItem('dh_bills') || '[]');
         url = localStorage.getItem('dh_url') || '';
+        adminPass = localStorage.getItem('dh_pass') || '1234';
         customServices = JSON.parse(localStorage.getItem('dh_services') || '[]');
         if (localStorage.getItem('dh_theme') === 'light') document.body.classList.add('light');
       } catch (e) { bills = []; customServices = []; }
@@ -434,11 +523,6 @@
       }
     }
 
-    // Exact Service Charge Slabs:
-    // < 500 -> ₹12
-    // 500 to 999 -> ₹15
-    // 1000 to 1999 -> ₹20
-    // 2000 to 2999 -> ₹25, 3000 to 3999 -> ₹30 (+₹5 for every 1000 from 2000 onwards)
     function getAutoServiceCharge(amt) {
       if (amt <= 0) return 12;
       if (amt < 500) return 12;
@@ -457,15 +541,14 @@
     }
 
     function autoFillCustomerDetails() {
+      if (editingBillNo) return;
       const phone = $('pNum').value.trim().replace(/\D/g, '');
       const con = $('conNum').value.trim().toUpperCase();
       let match = null;
 
-      // Priority 1: Match by Consumer Number (also auto-fills Phone & Service if empty)
       if (con.length >= 3) {
         match = bills.find(b => String(b.consumerNumber || '').trim().toUpperCase() === con);
       }
-      // Priority 2: Match by 10-digit Phone Number
       if (!match && phone.length === 10) {
         match = bills.find(b => String(b.phoneNumber || '').replace(/\D/g, '') === phone);
       }
@@ -496,6 +579,20 @@
       $('totDisp').textContent = '₹' + ((+$('bAmt').value || 0) + (+$('sChg').value || 0)).toFixed(2);
     }
 
+    function resetFormMode() {
+      editingBillNo = null;
+      $('billForm').reset();
+      $('sType').value = 'KSEB';
+      manualCharge = false;
+      nameManual = false;
+      $('autoFillBadge').classList.add('hidden');
+      $('sChg').value = '12';
+      $('formHeading').textContent = 'Add New Bill';
+      $('subBtn').textContent = 'Save Bill (Pending)';
+      $('clrBtn').textContent = 'Clear';
+      calc();
+    }
+
     function filteredBills() {
       const q = $('search').value.toLowerCase();
       const now = new Date();
@@ -509,6 +606,143 @@
           (x.phoneNumber || '').includes(q) ||
           (x.serviceType || '').toLowerCase().includes(q);
       });
+    }
+
+    // Protected Edit & Delete Functions
+    function startEditBill(billNo) {
+      const target = bills.find(b => b.billNo === billNo);
+      if (!target) return;
+      requestPassword('Edit Bill', () => {
+        editingBillNo = target.billNo;
+        const srv = String(target.serviceType || '').toUpperCase();
+        if (![...$('sType').options].some(o => o.value === srv) && srv) {
+          customServices.push(srv);
+          renderServices();
+        }
+        $('sType').value = srv || 'KSEB';
+        $('pNum').value = String(target.phoneNumber || '').replace(/\D/g, '');
+        $('conNum').value = String(target.consumerNumber || '').toUpperCase();
+        $('cName').value = String(target.customerName || '').toUpperCase();
+        $('bAmt').value = +target.billAmount || 0;
+        $('sChg').value = +target.serviceCharge || 0;
+        manualCharge = true;
+        nameManual = true;
+        calc();
+
+        $('formHeading').textContent = `✏️ Edit Bill (${target.billNo})`;
+        $('subBtn').textContent = 'Update Bill';
+        $('clrBtn').textContent = 'Cancel Edit';
+
+        $('oldBillModal').classList.add('hidden');
+        $('oldBillModal').classList.remove('flex');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        toast(`Editing bill ${target.billNo}...`);
+      });
+    }
+
+    function confirmDeleteBill(billNo) {
+      const idx = bills.findIndex(b => b.billNo === billNo);
+      if (idx === -1) return;
+      requestPassword('Delete Bill', async () => {
+        const deleted = bills[idx];
+        bills.splice(idx, 1);
+        saveLocal();
+        render();
+        if (!$('oldBillModal').classList.contains('hidden')) {
+          renderOldBillsModal();
+        }
+        toast(`Bill ${deleted.billNo} deleted!`, 'warn');
+        if (url.startsWith('https://')) {
+          await postSheet({ action: 'delete', billNo: deleted.billNo });
+        }
+      });
+    }
+
+    // Old Bills Search & Print Modal Logic with Edit & Delete
+    function renderOldBillsModal() {
+      const q = $('oldBillSearch').value.trim().toLowerCase();
+      const matches = bills.filter(x =>
+        !q ||
+        (x.customerName || '').toLowerCase().includes(q) ||
+        (x.consumerNumber || '').toLowerCase().includes(q) ||
+        (x.phoneNumber || '').includes(q) ||
+        (x.billNo || '').toLowerCase().includes(q) ||
+        (x.serviceType || '').toLowerCase().includes(q)
+      );
+
+      if (!matches.length) {
+        $('oldBillList').innerHTML = `<p class="text-center py-6 text-xs text-slate-400">No matching bills found in history.</p>`;
+        return;
+      }
+
+      $('oldBillList').innerHTML = matches.map(b => {
+        const isPending = (b.status || 'Pending') === 'Pending';
+        const badge = isPending
+          ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300">Pending</span>`
+          : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">Paid</span>`;
+        return `
+          <div class="p-3 rounded-xl bg-slate-800/90 border border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-white uppercase">${esc(String(b.customerName || '').toUpperCase())}</span>
+                <span class="text-[10px] font-mono text-slate-400">(${esc(b.billNo || '-')})</span>
+                ${badge}
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">
+                <span class="text-sky-400 font-bold">${esc(String(b.serviceType || '').toUpperCase())}</span> •
+                ID: <span class="font-mono font-bold">${esc(String(b.consumerNumber || '').toUpperCase())}</span> •
+                Ph: ${esc(b.phoneNumber || '-')}
+              </p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Date: ${esc(b.date || '-')} • Total: <b class="text-emerald-400">₹${(+b.totalAmount).toFixed(2)}</b></p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadOldBillToForm('${esc(b.billNo)}')" class="px-2.5 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold cursor-pointer hover:bg-emerald-500/30">
+                + New
+              </button>
+              <button type="button" onclick="startEditBill('${esc(b.billNo)}')" class="px-2.5 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold cursor-pointer hover:bg-amber-500/30">
+                ✏️ Edit
+              </button>
+              <button type="button" onclick="confirmDeleteBill('${esc(b.billNo)}')" class="px-2.5 py-2 rounded-xl bg-red-500/20 text-red-300 border border-red-500/40 text-xs font-bold cursor-pointer hover:bg-red-500/30">
+                🗑️ Del
+              </button>
+              <button type="button" onclick="printOldBillReceipt('${esc(b.billNo)}')" class="grad px-3 py-2 rounded-xl text-xs font-bold cursor-pointer shadow">
+                🧾 Receipt
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function printOldBillReceipt(billNo) {
+      const target = bills.find(b => b.billNo === billNo);
+      if (!target) return;
+      $('oldBillModal').classList.add('hidden');
+      $('oldBillModal').classList.remove('flex');
+      openReceiptModal(target);
+    }
+
+    function loadOldBillToForm(billNo) {
+      const target = bills.find(b => b.billNo === billNo);
+      if (!target) return;
+      editingBillNo = null;
+      $('formHeading').textContent = 'Add New Bill';
+      $('subBtn').textContent = 'Save Bill (Pending)';
+      $('clrBtn').textContent = 'Clear';
+      $('pNum').value = String(target.phoneNumber || '').replace(/\D/g, '');
+      $('conNum').value = String(target.consumerNumber || '').toUpperCase();
+      $('cName').value = String(target.customerName || '').toUpperCase();
+      nameManual = true;
+      const srv = String(target.serviceType || '').toUpperCase();
+      if ([...$('sType').options].some(o => o.value === srv)) $('sType').value = srv;
+      $('bAmt').value = '';
+      $('sChg').value = '12';
+      manualCharge = false;
+      calc();
+      $('oldBillModal').classList.add('hidden');
+      $('oldBillModal').classList.remove('flex');
+      $('bAmt').focus();
+      toast('Customer details loaded! Enter new bill amount.');
     }
 
     async function markAsPaid(billNo) {
@@ -577,7 +811,6 @@
         const tot = +b.totalAmount || 0;
         const prof = +b.serviceCharge || 0;
 
-        // Exclude Pending bills from Paid Amount & Profit summaries
         if (!isPending) {
           allAmt += tot;
           allProf += prof;
@@ -598,14 +831,12 @@
         }
       });
 
-      // Top bar: Today's paid flow + persistent pending count & pending amount
       $('kpiCount').textContent = dCount;
       $('kpiTotal').textContent = '₹' + dAmt.toFixed(2);
       $('kpiProfit').textContent = '₹' + dProf.toFixed(2);
       $('kpiPending').textContent = pendingItems.length;
       $('kpiPendingAmt').textContent = '₹' + pendingSum.toFixed(2);
 
-      // Compact Left-Right Split Summary Cards
       $('sumDailyAmt').textContent = '₹' + dAmt.toFixed(2);
       $('sumDailyProf').textContent = '₹' + dProf.toFixed(2);
       $('sumMonthAmt').textContent = '₹' + mAmt.toFixed(2);
@@ -634,10 +865,11 @@
           <td class="py-2.5 px-2 text-right font-extrabold">₹${(+b.totalAmount).toFixed(2)}</td>
           <td class="py-2.5 px-2 text-center">${statusBadge}</td>
           <td class="py-2.5 px-2 text-center space-x-1 whitespace-nowrap">
-            ${isPending ? `<button type="button" data-act="paid" data-billno="${esc(b.billNo)}" class="px-2 py-1 rounded bg-emerald-500 text-white font-bold cursor-pointer">Paid</button>` : ''}
-            <button type="button" data-act="print" data-idx="${idx}" class="px-2 py-1 rounded bg-sky-500/20 text-sky-300 font-semibold cursor-pointer">Receipt</button>
-            <button type="button" data-act="wa" data-idx="${idx}" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-semibold cursor-pointer">WA</button>
-            <button type="button" data-act="del" data-idx="${idx}" class="px-2 py-1 rounded bg-red-500/20 text-red-300 font-semibold cursor-pointer">Del</button>
+            ${isPending ? `<button type="button" data-act="paid" data-billno="${esc(b.billNo)}" class="px-2 py-1.5 rounded-lg bg-emerald-500 text-white font-bold cursor-pointer shadow hover:bg-emerald-600 transition-colors">Paid</button>` : ''}
+            <button type="button" data-act="print" data-idx="${idx}" class="px-2 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold border border-sky-500/40 cursor-pointer hover:bg-sky-500/30 transition-colors">Receipt</button>
+            <button type="button" data-act="edit" data-billno="${esc(b.billNo)}" class="px-2 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 cursor-pointer hover:bg-amber-500/30 transition-colors">Edit</button>
+            <button type="button" data-act="wa" data-idx="${idx}" class="px-2 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40 cursor-pointer hover:bg-emerald-500/30 transition-colors">WA</button>
+            <button type="button" data-act="del" data-billno="${esc(b.billNo)}" class="px-2 py-1.5 rounded-lg bg-red-500/20 text-red-300 font-bold border border-red-500/40 cursor-pointer hover:bg-red-500/30 transition-colors">Del</button>
           </td>
         </tr>`;
       }).join('');
@@ -713,8 +945,25 @@
       load(); renderServices(); syncBadge(); calc(); render();
       if (url.startsWith('https://')) fetchSheetData(true);
 
+      // Password Modal Listeners
+      $('confirmPassBtn').onclick = verifyPasswordAndRun;
+      $('cancelPassBtn').onclick = closePasswordModal;
+      $('closePassBtn').onclick = closePasswordModal;
+      $('passVerifyInp').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); verifyPasswordAndRun(); }
+      });
+
+      $('savePassBtn').onclick = () => {
+        const np = $('adminPassInp').value.trim();
+        if (!np) return toast('Enter a valid password', 'warn');
+        adminPass = np;
+        try { localStorage.setItem('dh_pass', adminPass); } catch (e) {}
+        $('adminPassInp').value = '';
+        toast('Security password updated!');
+      };
+
       // Force ALL CAPS while typing in text inputs
-      ['cName', 'conNum', 'newSrvInp', 'search'].forEach(id => {
+      ['cName', 'conNum', 'newSrvInp', 'search', 'oldBillSearch'].forEach(id => {
         const el = $(id);
         if (el) {
           el.addEventListener('input', function() {
@@ -729,7 +978,20 @@
         }
       });
 
-      // Auto-fill Customer Name when Phone Number or Consumer Number is typed
+      // Old Bills Modal Listeners
+      $('openOldBillBtn').onclick = () => {
+        $('oldBillSearch').value = $('conNum').value || $('pNum').value || '';
+        renderOldBillsModal();
+        $('oldBillModal').classList.remove('hidden');
+        $('oldBillModal').classList.add('flex');
+        $('oldBillSearch').focus();
+      };
+      $('closeOldBillBtn').onclick = () => {
+        $('oldBillModal').classList.add('hidden');
+        $('oldBillModal').classList.remove('flex');
+      };
+      $('oldBillSearch').oninput = renderOldBillsModal;
+
       $('pNum').addEventListener('input', autoFillCustomerDetails);
       $('conNum').addEventListener('input', autoFillCustomerDetails);
 
@@ -756,15 +1018,8 @@
       $('sChg').oninput = () => { manualCharge = true; calc(); };
       $('search').oninput = render;
       $('syncBtn').onclick = () => fetchSheetData(false);
-      $('clrBtn').onclick = () => {
-        $('billForm').reset();
-        $('sType').value = 'KSEB';
-        manualCharge = false;
-        nameManual = false;
-        $('autoFillBadge').classList.add('hidden');
-        $('sChg').value = '12';
-        calc();
-      };
+      $('clrBtn').onclick = resetFormMode;
+
       $('themeBtn').onclick = () => {
         const l = document.body.classList.toggle('light');
         try { localStorage.setItem('dh_theme', l ? 'light' : 'dark'); } catch (e) {}
@@ -782,6 +1037,32 @@
 
       $('billForm').onsubmit = async e => {
         e.preventDefault();
+        if (editingBillNo) {
+          const idx = bills.findIndex(b => b.billNo === editingBillNo);
+          if (idx > -1) {
+            const updated = {
+              ...bills[idx],
+              customerName: $('cName').value.trim().toUpperCase(),
+              serviceType: $('sType').value.toUpperCase(),
+              phoneNumber: $('pNum').value.trim(),
+              consumerNumber: $('conNum').value.trim().toUpperCase(),
+              billAmount: +$('bAmt').value || 0,
+              serviceCharge: +$('sChg').value || 0,
+              totalAmount: (+$('bAmt').value || 0) + (+$('sChg').value || 0)
+            };
+            bills[idx] = updated;
+            saveLocal();
+            render();
+            resetFormMode();
+            openReceiptModal(updated);
+            toast(`Bill ${updated.billNo} updated!`);
+            if (url.startsWith('https://')) {
+              await postSheet({ action: 'update', ...updated });
+            }
+          }
+          return;
+        }
+
         const now = new Date();
         const entry = {
           billNo: 'DG-' + Math.floor(1000 + Math.random() * 9000),
@@ -799,13 +1080,7 @@
         bills.unshift(entry);
         saveLocal();
         render();
-        $('billForm').reset();
-        $('sType').value = 'KSEB';
-        manualCharge = false;
-        nameManual = false;
-        $('autoFillBadge').classList.add('hidden');
-        $('sChg').value = '12';
-        calc();
+        resetFormMode();
         openReceiptModal(entry);
         const ok = await postSheet(entry);
         if (ok) {
@@ -816,7 +1091,7 @@
         }
       };
 
-      $('tbody').onclick = async e => {
+      $('tbody').onclick = e => {
         const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const act = btn.dataset.act;
@@ -824,37 +1099,33 @@
           markAsPaid(btn.dataset.billno);
           return;
         }
+        if (act === 'edit') {
+          startEditBill(btn.dataset.billno);
+          return;
+        }
+        if (act === 'del') {
+          confirmDeleteBill(btn.dataset.billno);
+          return;
+        }
         const item = filteredBills()[+btn.dataset.idx];
         if (!item) return;
 
         if (act === 'print') openReceiptModal(item);
         else if (act === 'wa') sendWhatsApp(item);
-        else if (act === 'del') {
-          const idx = bills.indexOf(item);
-          if (idx > -1) {
-            bills.splice(idx, 1);
-            saveLocal();
-            render();
-            toast('Bill deleted', 'warn');
-            if (url.startsWith('https://')) {
-              await postSheet({ action: 'delete', billNo: item.billNo });
-            }
-          }
-        }
       };
 
-      $('waModalBtn').onclick = () => { if (activeBill) shareReceiptPDF(activeBill); };
+      $('waPngBtn').onclick = () => { if (activeBill) shareReceiptPNG(activeBill); };
       $('closeBtn').onclick = () => { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); };
       $('printBtn').onclick = () => window.print();
 
       $('jpgBtn').onclick = async () => {
         if (!activeBill) return;
-        const canvas = await html2canvas($('printArea'), { scale: 3, backgroundColor: '#ffffff' });
+        const canvas = await html2canvas($('printArea'), { scale: 4, backgroundColor: '#ffffff' });
         const link = document.createElement('a');
-        link.download = `${activeBill.billNo || 'Receipt'}_${String(activeBill.customerName || '').toUpperCase()}.jpg`;
-        link.href = canvas.toDataURL('image/jpeg', 0.95);
+        link.download = `${activeBill.billNo || 'Receipt'}_${String(activeBill.customerName || '').toUpperCase()}.png`;
+        link.href = canvas.toDataURL('image/png');
         link.click();
-        toast('JPG Receipt downloaded!');
+        toast('HD PNG Receipt downloaded!');
       };
 
       $('pdfBtn').onclick = async () => {
