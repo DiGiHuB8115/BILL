@@ -309,7 +309,7 @@
     <div class="bg-slate-800 border border-slate-600 rounded-2xl max-w-md w-full p-5 space-y-4">
       <div class="flex justify-between items-center text-white">
         <span class="text-xs font-bold uppercase tracking-wider text-sky-400">2.5" Thermal Receipt Preview</span>
-        <button id="closeBtn" type="button" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600 hover:border-slate-400">✕ Close</button>
+        <button id="closeBtn" type="button" onclick="closeReceiptModal()" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600 hover:border-slate-400">✕ Close</button>
       </div>
 
       <div class="bg-slate-200 p-4 rounded-xl overflow-auto max-h-[60vh] flex justify-center">
@@ -327,13 +327,13 @@
       </div>
 
       <div class="space-y-3 pt-1">
-        <div class="grid grid-cols-3 gap-2.5">
-          <button id="printBtn" type="button" class="grad py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">🖨️ Print</button>
-          <button id="pdfBtn" type="button" class="bg-rose-600 hover:bg-rose-700 text-white py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">📄 Save PDF</button>
-          <button id="jpgBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">🖼️ Save PNG</button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="printBtn" type="button" onclick="window.print()" class="grad py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">🖨️ Print</button>
+          <button id="pdfBtn" type="button" onclick="downloadPDFReceipt()" class="bg-rose-600 hover:bg-rose-700 text-white py-4 px-2 rounded-xl text-sm font-extrabold cursor-pointer text-center shadow-lg transition-transform active:scale-95">📄 Save PDF</button>
         </div>
-        <button id="waPngBtn" type="button" class="w-full py-4 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-base font-extrabold cursor-pointer flex items-center justify-center gap-2 shadow-xl border border-emerald-400/40 transition-transform active:scale-95">
-          📲 Share HD PNG Receipt to Customer WhatsApp
+        <!-- Single Button for auto Copy JPEG & open WhatsApp -->
+        <button id="waPngBtn" type="button" onclick="handleCopyAndShareWhatsApp()" class="w-full py-4 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-base font-extrabold cursor-pointer flex items-center justify-center gap-2 shadow-xl border border-emerald-400/40 transition-transform active:scale-95">
+          📲 Copy Receipt & Open WhatsApp
         </button>
       </div>
     </div>
@@ -357,7 +357,6 @@
       b._t = setTimeout(() => b.classList.add('hidden'), 3000);
     };
 
-    // Format 10-digit Indian phone number with 91 automatically
     function formatIndianWhatsAppPhone(rawPhone) {
       let digits = String(rawPhone || '').replace(/\D/g, '');
       if (digits.length === 12 && digits.startsWith('91')) return digits;
@@ -366,7 +365,6 @@
       return '';
     }
 
-    // Direct global functions for buttons (works reliably in QuickEdit & WebView)
     function switchTab(num) {
       if (num === 1) {
         $('tab1').classList.remove('hidden'); $('tab2').classList.add('hidden');
@@ -487,40 +485,48 @@
       }
     }
 
-    function sendWhatsApp(b) {
-      const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0ABill Amount: ₹${(+b.billAmount).toFixed(2)}%0AService Charge: ₹${(+b.serviceCharge).toFixed(2)}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*%0AThank you!`;
-      const waPhone = formatIndianWhatsAppPhone(b.phoneNumber);
-      const waTarget = waPhone ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
-      window.open(waTarget, '_blank');
-    }
-
-    async function shareReceiptPNG(b) {
+    // Handles copying Receipt image to clipboard and opening WhatsApp
+    async function handleCopyAndShareWhatsApp() {
+      const b = activeBill;
       if (!b) return;
       try {
-        toast('Generating HD PNG Receipt...');
+        toast('Generating & copying receipt image...');
         const canvas = await html2canvas($('printArea'), { scale: 4, backgroundColor: '#ffffff', useCORS: true });
-        const fileName = `${b.billNo || 'Receipt'}_${String(b.customerName || '').toUpperCase()}.png`;
-        const waPhone = formatIndianWhatsAppPhone(b.phoneNumber);
-        const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*`;
-        const waDirectUrl = waPhone ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
-
+        
+        // Copy Image to Clipboard
         if (navigator.clipboard && window.ClipboardItem) {
           try {
             const clipBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipBlob })]);
-          } catch (e) {}
+          } catch (e) {
+            console.error('Clipboard write failed', e);
+          }
         }
 
-        const link = document.createElement('a');
-        link.download = fileName;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
+        // Prepare WhatsApp Direct URL with +91
+        const waPhone = formatIndianWhatsAppPhone(b.phoneNumber);
+        const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0ABill Amount: ₹${(+b.billAmount).toFixed(2)}%0AService Charge: ₹${(+b.serviceCharge).toFixed(2)}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*%0AThank you!`;
+        const waDirectUrl = waPhone ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
 
+        toast('Receipt copied! Opening WhatsApp...');
         window.open(waDirectUrl, '_blank');
-        toast('HD PNG saved & copied! Paste in customer WhatsApp.');
       } catch (err) {
-        sendWhatsApp(b);
+        toast('Error processing image share', 'err');
       }
+    }
+
+    async function downloadPDFReceipt() {
+      const b = activeBill;
+      if (!b) return;
+      const canvas = await html2canvas($('printArea'), { scale: 3, backgroundColor: '#ffffff' });
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdfWidth = 63.5;
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, pdfHeight] });
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`${b.billNo || 'Receipt'}_${String(b.customerName || '').toUpperCase()}.pdf`);
+      toast('2.5" PDF Receipt downloaded!');
     }
 
     function renderServices() {
@@ -932,6 +938,13 @@
       }
     }
 
+    function sendWhatsApp(b) {
+      const msg = `*DiGi HuB - Bill Receipt*%0ABill No: ${encodeURIComponent(b.billNo || '-')}%0ADate: ${encodeURIComponent(b.date || '-')}%0ACustomer: ${encodeURIComponent(String(b.customerName || '').toUpperCase())}%0AService: ${encodeURIComponent(String(b.serviceType || '').toUpperCase())}%0AConsumer No: ${encodeURIComponent(String(b.consumerNumber || '').toUpperCase())}%0ABill Amount: ₹${(+b.billAmount).toFixed(2)}%0AService Charge: ₹${(+b.serviceCharge).toFixed(2)}%0A*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*%0AThank you!`;
+      const waPhone = formatIndianWhatsAppPhone(b.phoneNumber);
+      const waTarget = waPhone ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
+      window.open(waTarget, '_blank');
+    }
+
     function openReceiptModal(item) {
       activeBill = item;
       $('rDetails').innerHTML = `
@@ -949,6 +962,11 @@
       `;
       $('modal').classList.remove('hidden');
       $('modal').classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      $('modal').classList.add('hidden');
+      $('modal').classList.remove('flex');
     }
 
     let lastRenderedDay = new Date().getDate();
@@ -1098,33 +1116,6 @@
 
         if (act === 'print') openReceiptModal(item);
         else if (act === 'wa') sendWhatsApp(item);
-      };
-
-      $('waPngBtn').onclick = () => { if (activeBill) shareReceiptPNG(activeBill); };
-      $('closeBtn').onclick = () => { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); };
-      $('printBtn').onclick = () => window.print();
-
-      $('jpgBtn').onclick = async () => {
-        if (!activeBill) return;
-        const canvas = await html2canvas($('printArea'), { scale: 4, backgroundColor: '#ffffff' });
-        const link = document.createElement('a');
-        link.download = `${activeBill.billNo || 'Receipt'}_${String(activeBill.customerName || '').toUpperCase()}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        toast('HD PNG Receipt downloaded!');
-      };
-
-      $('pdfBtn').onclick = async () => {
-        if (!activeBill) return;
-        const canvas = await html2canvas($('printArea'), { scale: 3, backgroundColor: '#ffffff' });
-        const imgData = canvas.toDataURL('image/png');
-        const { jsPDF } = window.jspdf;
-        const pdfWidth = 63.5;
-        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, pdfHeight] });
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-        pdf.save(`${activeBill.billNo || 'Receipt'}_${String(activeBill.customerName || '').toUpperCase()}.pdf`);
-        toast('2.5" PDF Receipt downloaded!');
       };
 
       $('csvBtn').onclick = () => {
