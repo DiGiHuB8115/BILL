@@ -1,9 +1,23 @@
 {
-  "name": "DiGi Note",
-  "short_name": "DiGi Note",
-  "start_url": "./",
+  "name": "DiGi HuB — Bill Pay & Sheet Sync",
+  "short_name": "DiGi HuB Bills",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#05080f",
-  "theme_color": "#05080f",
-  "orientation": "portrait"
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://i.imgur.com/GLqbAYC.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://i.imgur.com/GLqbAYC.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
