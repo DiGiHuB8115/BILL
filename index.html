@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DiGi HuB — Bill Payment & Google Sheet Automation</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="apple-touch-icon" href="https://i.imgur.com/GLqbAYC.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root { --bg:#0b1120; --card:rgba(17,24,39,0.92); --inp:rgba(30,41,59,0.95); --bd:rgba(56,189,248,0.25); --tx:#f1f5f9; --mu:#94a3b8; }
     body.light { --bg:#f0f6ff; --card:rgba(255,255,255,0.96); --inp:#f8fafc; --bd:rgba(0,168,255,0.28); --tx:#0f172a; --mu:#475569; }
@@ -16,6 +20,47 @@
     .inp:focus { outline:none; border-color:#00a8ff; }
     .grad { background:linear-gradient(135deg,#00a8ff,#00cc66); color:#fff; }
     .caps { text-transform: uppercase; }
+
+    /* Folder Open & Camera Flash Effects */
+    .icon-btn-clean {
+      background: transparent;
+      border: none;
+      padding: 0;
+      line-height: 1;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .folder-anim:hover, .folder-anim:active {
+      transform: scale(1.25) rotate(-8deg) translateY(-2px);
+      filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85));
+    }
+    .cam-anim:hover, .cam-anim:active {
+      transform: scale(1.22);
+      filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.9));
+    }
+    .cam-flash-ring {
+      position: absolute;
+      top: 15%;
+      right: 12%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 12px 6px #fef08a, 0 0 22px 10px #ffffff;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .cam-anim:hover .cam-flash-ring, .cam-anim:active .cam-flash-ring {
+      animation: camFlashBurst 0.55s ease-out;
+    }
+    @keyframes camFlashBurst {
+      0% { opacity: 1; transform: scale(0.4); }
+      40% { opacity: 1; transform: scale(2.2); }
+      100% { opacity: 0; transform: scale(3.2); }
+    }
     
     /* 2.5 Inch Thermal Receipt Print Styling */
     #printArea { width: 2.5in; margin: 0 auto; font-family: 'Courier New', Courier, monospace; background: #fff; color: #000; padding: 12px; box-sizing: border-box; }
@@ -83,11 +128,32 @@
       <!-- New / Edit Bill Form -->
       <section class="lg:col-span-5 card rounded-2xl p-5">
         <div class="flex items-center justify-between gap-2 mb-4">
-          <h2 id="formHeading" class="text-base font-bold pb-1 border-b-2 border-red-500 inline-block">Add New Bill</h2>
-          <button id="openOldBillBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 hover:bg-sky-500/30 text-xs font-bold cursor-pointer">
-            📂 Old Bills / Receipt
-          </button>
+          <h2 id="formHeading" class="text-base font-bold pb-1 border-b-2 border-red-500 inline-block whitespace-nowrap">Add New Bill</h2>
+          <div class="flex items-center gap-5">
+            <!-- File & Camera Inputs -->
+            <input type="file" id="ocrFileInp" accept="image/*" class="hidden" onchange="processBillOCR(this)" />
+            <input type="file" id="ocrCamInp" accept="image/*" class="hidden" onchange="processBillOCR(this)" />
+            
+            <!-- Enlarged Folder Icon & Camera Icon with Open & Flash Animations -->
+            <button type="button" id="folderIconBtn" onclick="triggerFolderIcon()" title="Upload Bill Screenshot" class="icon-btn-clean folder-anim text-5xl cursor-pointer select-none">
+              <span id="folderGlyph">📁</span>
+            </button>
+            <button type="button" onclick="$('ocrCamInp').click()" title="Capture Bill Photo" class="icon-btn-clean cam-anim text-4xl cursor-pointer select-none">
+              <span>📷</span>
+              <span class="cam-flash-ring"></span>
+            </button>
+
+            <button id="openOldBillBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 hover:bg-sky-500/30 text-xs font-bold cursor-pointer whitespace-nowrap">
+              Old Bills
+            </button>
+          </div>
         </div>
+
+        <!-- OCR Status Indicator -->
+        <div id="ocrStatus" class="hidden mb-3 px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center gap-2">
+          <span class="animate-spin">⏳</span> <span id="ocrStatusText">Scanning bill details...</span>
+        </div>
+
         <form id="billForm" class="space-y-3.5">
           <div>
             <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Service Type *</label>
@@ -356,6 +422,110 @@
       clearTimeout(b._t);
       b._t = setTimeout(() => b.classList.add('hidden'), 3000);
     };
+
+    // Folder Open Animation Trigger
+    function triggerFolderIcon() {
+      const g = $('folderGlyph');
+      if (g) g.textContent = '📂';
+      $('ocrFileInp').click();
+      setTimeout(() => { if (g) g.textContent = '📁'; }, 1200);
+    }
+
+    // OCR Extraction Logic (Service Type, Consumer No, Customer Name, Bill Amount)
+    async function processBillOCR(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      const statusBox = $('ocrStatus');
+      const statusText = $('ocrStatusText');
+      statusBox.classList.remove('hidden');
+      statusText.textContent = 'Reading bill image (OCR)...';
+
+      try {
+        const worker = await Tesseract.createWorker('eng');
+        const ret = await worker.recognize(file);
+        await worker.terminate();
+
+        const rawText = ret.data.text || '';
+        const upperText = rawText.toUpperCase();
+        const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+
+        // 1. Detect Service Type (KSEB vs WATER AUTHORITY)
+        if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL')) {
+          $('sType').value = 'WATER AUTHORITY';
+        } else if (upperText.includes('KSEB') || upperText.includes('ELECTRICITY')) {
+          $('sType').value = 'KSEB';
+        }
+
+        // 2. Extract Consumer Number
+        let conNo = '';
+        const ksebMatch = upperText.match(/\b11\d{11}\b/);
+        if (ksebMatch) {
+          conNo = ksebMatch[0];
+        } else {
+          for (let i = 0; i < lines.length; i++) {
+            if (/CONSUMER\s*(NO|NUMBER|ID)/i.test(lines[i])) {
+              const inlineDigits = lines[i].match(/[A-Z0-9]{7,16}/g);
+              const validInline = inlineDigits && inlineDigits.find(x => /\d{5,}/.test(x));
+              if (validInline) { conNo = validInline; break; }
+              if (lines[i + 1]) {
+                const nextDigits = lines[i + 1].match(/[A-Z0-9]{7,16}/);
+                if (nextDigits) { conNo = nextDigits[0]; break; }
+              }
+            }
+          }
+        }
+        if (conNo) $('conNum').value = conNo;
+
+        // 3. Extract Customer Name
+        let custName = '';
+        for (let i = 0; i < lines.length; i++) {
+          if (/CUSTOMER\s*NAME|CONSUMER\s*NAME/i.test(lines[i])) {
+            const afterLabel = lines[i].replace(/.*(CUSTOMER\s*NAME|CONSUMER\s*NAME)[:\-\s]*/i, '').trim();
+            if (afterLabel.length >= 3 && !/CONSUMER|NUMBER|ID/i.test(afterLabel)) {
+              custName = afterLabel;
+              break;
+            } else if (lines[i + 1]) {
+              let nextLine = lines[i + 1].replace(conNo, '').trim();
+              if (nextLine.length >= 3) {
+                custName = nextLine;
+                break;
+              }
+            }
+          }
+        }
+        if (custName) {
+          $('cName').value = custName.toUpperCase();
+          nameManual = true;
+          $('autoFillBadge').classList.remove('hidden');
+        }
+
+        // 4. Extract Bill Amount
+        let billAmt = '';
+        const payMatch = upperText.match(/(?:AMOUNT\s*TO\s*PAY|PAYABLE|PAY|₹|RS\.?)\s*[:\-]?\s*([0-9,]+\.\d{2})/i);
+        if (payMatch) {
+          billAmt = payMatch[1].replace(/,/g, '');
+        } else {
+          const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
+          if (allDecimals.length) billAmt = Math.max(...allDecimals).toFixed(2);
+        }
+        if (billAmt && parseFloat(billAmt) > 0) {
+          $('bAmt').value = parseFloat(billAmt);
+          onBillAmountChange();
+        }
+
+        // Trigger existing customer lookup if consumer number matched
+        if (conNo && !custName) autoFillCustomerDetails();
+
+        toast('Bill details extracted! Enter phone number & save.');
+      } catch (err) {
+        console.error(err);
+        toast('Could not read image clearly. Please try again.', 'err');
+      } finally {
+        statusBox.classList.add('hidden');
+        input.value = '';
+      }
+    }
 
     function formatIndianWhatsAppPhone(rawPhone) {
       let digits = String(rawPhone || '').replace(/\D/g, '');
@@ -991,6 +1161,13 @@
       updateClock();
       load(); renderServices(); syncBadge(); calc(); render();
       if (url.startsWith('https://')) fetchSheetData(true);
+
+      const folderBtn = $('folderIconBtn');
+      const folderGlyph = $('folderGlyph');
+      if (folderBtn && folderGlyph) {
+        folderBtn.addEventListener('mouseenter', () => { folderGlyph.textContent = '📂'; });
+        folderBtn.addEventListener('mouseleave', () => { folderGlyph.textContent = '📁'; });
+      }
 
       $('passVerifyInp').addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); verifyPasswordAndRun(); }
