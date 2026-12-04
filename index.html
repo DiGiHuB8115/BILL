@@ -6,6 +6,9 @@
   <title>DiGi HuB — Bill Payment & Google Sheet Automation</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="https://i.imgur.com/GLqbAYC.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -83,6 +86,7 @@
       </div>
     </div>
     <div class="flex items-center gap-2 flex-wrap">
+      <button id="installAppBtn" type="button" onclick="triggerPWAInstall()" class="hidden grad px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer shadow">📲 Install App</button>
       <span id="badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400">Sheet URL Not Set</span>
       <button id="syncBtn" type="button" onclick="fetchSheetData(false)" class="card px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:border-sky-400">Sync Sheet</button>
       <button id="themeBtn" type="button" onclick="toggleTheme()" class="card px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:border-sky-400">Day / Night</button>
@@ -132,9 +136,9 @@
           <div class="flex items-center gap-5">
             <!-- File & Camera Inputs -->
             <input type="file" id="ocrFileInp" accept="image/*" class="hidden" onchange="processBillOCR(this)" />
-            <input type="file" id="ocrCamInp" accept="image/*" class="hidden" onchange="processBillOCR(this)" />
+            <input type="file" id="ocrCamInp" accept="image/*" capture="environment" class="hidden" onchange="processBillOCR(this)" />
             
-            <!-- Enlarged Folder Icon & Camera Icon with Open & Flash Animations -->
+            <!-- Folder Icon & Camera Icon with Open & Flash Animations -->
             <button type="button" id="folderIconBtn" onclick="triggerFolderIcon()" title="Upload Bill Screenshot" class="icon-btn-clean folder-anim text-5xl cursor-pointer select-none">
               <span id="folderGlyph">📁</span>
             </button>
@@ -151,7 +155,7 @@
 
         <!-- OCR Status Indicator -->
         <div id="ocrStatus" class="hidden mb-3 px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center gap-2">
-          <span class="animate-spin">⏳</span> <span id="ocrStatusText">Scanning bill details...</span>
+          <span class="animate-spin">⏳</span> <span id="ocrStatusText">Enhancing & scanning bill...</span>
         </div>
 
         <form id="billForm" class="space-y-3.5">
@@ -410,6 +414,7 @@
   <script>
     let bills = [], url = '', activeBill = null, customServices = [], manualCharge = false, nameManual = false;
     let editingBillNo = null, adminPass = '1234', pendingPassCallback = null, isSyncing = false;
+    let deferredInstallPrompt = null;
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -423,6 +428,30 @@
       b._t = setTimeout(() => b.classList.add('hidden'), 3000);
     };
 
+    // PWA Service Worker & Install Prompt Handler for GitHub Pages
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration note:', err));
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = $('installAppBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function triggerPWAInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        $('installAppBtn').classList.add('hidden');
+      }
+      deferredInstallPrompt = null;
+    }
+
     // Folder Open Animation Trigger
     function triggerFolderIcon() {
       const g = $('folderGlyph');
@@ -431,7 +460,40 @@
       setTimeout(() => { if (g) g.textContent = '📁'; }, 1200);
     }
 
-    // OCR Extraction Logic (Service Type, Consumer No, Customer Name, Bill Amount)
+    // Image Preprocessing (Upscale + Grayscale + High Contrast) for Powerful OCR
+    function preprocessImageForOCR(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          const scale = img.width < 1200 ? 2 : 1.3;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imgData.data;
+          for (let i = 0; i < data.length; i += 4) {
+            const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            // High contrast adjustment
+            let contrasted = (gray - 128) * 1.45 + 128;
+            contrasted = Math.max(0, Math.min(255, contrasted));
+            data[i] = data[i + 1] = data[i + 2] = contrasted;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(file);
+        img.src = objUrl;
+      });
+    }
+
+    // Enhanced OCR Extraction Logic (Service Type, Consumer No, Customer Name, Bill Amount)
     async function processBillOCR(input) {
       const file = input.files && input.files[0];
       if (!file) return;
@@ -439,11 +501,12 @@
       const statusBox = $('ocrStatus');
       const statusText = $('ocrStatusText');
       statusBox.classList.remove('hidden');
-      statusText.textContent = 'Reading bill image (OCR)...';
+      statusText.textContent = 'Enhancing clarity & scanning bill...';
 
       try {
+        const processedImg = await preprocessImageForOCR(file);
         const worker = await Tesseract.createWorker('eng');
-        const ret = await worker.recognize(file);
+        const ret = await worker.recognize(processedImg);
         await worker.terminate();
 
         const rawText = ret.data.text || '';
@@ -451,28 +514,33 @@
         const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
 
         // 1. Detect Service Type (KSEB vs WATER AUTHORITY)
-        if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL')) {
+        if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL') || upperText.includes('AUTHORITY')) {
           $('sType').value = 'WATER AUTHORITY';
-        } else if (upperText.includes('KSEB') || upperText.includes('ELECTRICITY')) {
+        } else if (upperText.includes('KSEB') || upperText.includes('ELECTRICITY') || upperText.includes('SECTION')) {
           $('sType').value = 'KSEB';
         }
 
-        // 2. Extract Consumer Number
+        // 2. Extract Consumer Number (13-digit KSEB or KWA / General ID)
         let conNo = '';
         const ksebMatch = upperText.match(/\b11\d{11}\b/);
         if (ksebMatch) {
           conNo = ksebMatch[0];
         } else {
           for (let i = 0; i < lines.length; i++) {
-            if (/CONSUMER\s*(NO|NUMBER|ID)/i.test(lines[i])) {
-              const inlineDigits = lines[i].match(/[A-Z0-9]{7,16}/g);
-              const validInline = inlineDigits && inlineDigits.find(x => /\d{5,}/.test(x));
+            if (/CONSUMER\s*(NO|NUMBER|ID|CODE)|CONS\.?\s*NO/i.test(lines[i])) {
+              const inlineTokens = lines[i].replace(/.*?(CONSUMER\s*(NO|NUMBER|ID|CODE)|CONS\.?\s*NO)[:\.\-\s]*/i, '').match(/[A-Z0-9\-\/]{6,18}/g);
+              const validInline = inlineTokens && inlineTokens.find(x => /\d{5,}/.test(x));
               if (validInline) { conNo = validInline; break; }
               if (lines[i + 1]) {
-                const nextDigits = lines[i + 1].match(/[A-Z0-9]{7,16}/);
-                if (nextDigits) { conNo = nextDigits[0]; break; }
+                const nextTokens = lines[i + 1].match(/[A-Z0-9\-\/]{6,18}/g);
+                const validNext = nextTokens && nextTokens.find(x => /\d{5,}/.test(x));
+                if (validNext) { conNo = validNext; break; }
               }
             }
+          }
+          if (!conNo) {
+            const longDigitMatch = upperText.match(/\b\d{10,15}\b/);
+            if (longDigitMatch) conNo = longDigitMatch[0];
           }
         }
         if (conNo) $('conNum').value = conNo;
@@ -480,14 +548,14 @@
         // 3. Extract Customer Name
         let custName = '';
         for (let i = 0; i < lines.length; i++) {
-          if (/CUSTOMER\s*NAME|CONSUMER\s*NAME/i.test(lines[i])) {
-            const afterLabel = lines[i].replace(/.*(CUSTOMER\s*NAME|CONSUMER\s*NAME)[:\-\s]*/i, '').trim();
-            if (afterLabel.length >= 3 && !/CONSUMER|NUMBER|ID/i.test(afterLabel)) {
+          if (/CUSTOMER\s*NAME|CONSUMER\s*NAME|^NAME\s*[:\-]/i.test(lines[i])) {
+            const afterLabel = lines[i].replace(/.*?(CUSTOMER\s*NAME|CONSUMER\s*NAME|NAME)[:\.\-\s]*/i, '').trim();
+            if (afterLabel.length >= 3 && !/CONSUMER|NUMBER|ID|BILL|DATE/i.test(afterLabel)) {
               custName = afterLabel;
               break;
             } else if (lines[i + 1]) {
               let nextLine = lines[i + 1].replace(conNo, '').trim();
-              if (nextLine.length >= 3) {
+              if (nextLine.length >= 3 && !/CONSUMER|NUMBER|ID|BILL|DATE/i.test(nextLine)) {
                 custName = nextLine;
                 break;
               }
@@ -495,32 +563,65 @@
           }
         }
         if (custName) {
-          $('cName').value = custName.toUpperCase();
+          $('cName').value = custName.replace(/[^A-Z\s\.]/gi, '').trim().toUpperCase();
           nameManual = true;
           $('autoFillBadge').classList.remove('hidden');
         }
 
-        // 4. Extract Bill Amount
-        let billAmt = '';
-        const payMatch = upperText.match(/(?:AMOUNT\s*TO\s*PAY|PAYABLE|PAY|₹|RS\.?)\s*[:\-]?\s*([0-9,]+\.\d{2})/i);
-        if (payMatch) {
-          billAmt = payMatch[1].replace(/,/g, '');
-        } else {
-          const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
-          if (allDecimals.length) billAmt = Math.max(...allDecimals).toFixed(2);
+        // 4. Powerful Bill Amount Detection (Handles decimals, whole numbers, commas, Rs/₹, Payable)
+        let billAmt = 0;
+        const amountPatterns = [
+          /(?:NET\s*AMOUNT|TOTAL\s*AMOUNT|AMOUNT\s*TO\s*PAY|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE|AMOUNT\s*DUE|TO\s*PAY|PAYABLE)\s*[:\-\=\.]*\s*(?:RS\.?|INR|₹)?\s*([0-9,]+(?:\.\d{1,2})?)/i,
+          /(?:₹|RS\.?|INR)\s*([0-9,]+(?:\.\d{1,2})?)/i
+        ];
+
+        for (const pat of amountPatterns) {
+          const m = upperText.match(pat);
+          if (m && m[1]) {
+            const parsed = parseFloat(m[1].replace(/,/g, ''));
+            if (!isNaN(parsed) && parsed > 0 && parsed < 500000) {
+              billAmt = parsed;
+              break;
+            }
+          }
         }
-        if (billAmt && parseFloat(billAmt) > 0) {
-          $('bAmt').value = parseFloat(billAmt);
+
+        // Fallback: check line-by-line near "PAY" or pick highest realistic decimal value
+        if (!billAmt) {
+          for (let i = 0; i < lines.length; i++) {
+            if (/PAY|AMOUNT|TOTAL|DUE|₹|RS/i.test(lines[i])) {
+              const nums = [...lines[i].matchAll(/([0-9,]+(?:\.\d{1,2})?)/g)]
+                .map(x => parseFloat(x[1].replace(/,/g, '')))
+                .filter(n => !isNaN(n) && n >= 10 && n < 500000 && String(Math.floor(n)).length <= 6);
+              if (nums.length) {
+                billAmt = Math.max(...nums);
+                break;
+              }
+            }
+          }
+        }
+
+        if (!billAmt) {
+          const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
+          if (allDecimals.length) billAmt = Math.max(...allDecimals);
+        }
+
+        if (billAmt > 0) {
+          $('bAmt').value = billAmt;
           onBillAmountChange();
         }
 
         // Trigger existing customer lookup if consumer number matched
         if (conNo && !custName) autoFillCustomerDetails();
 
-        toast('Bill details extracted! Enter phone number & save.');
+        if (conNo || billAmt > 0) {
+          toast('Bill details extracted! Verify & enter phone number.');
+        } else {
+          toast('Could not detect text clearly. Try closer photo.', 'warn');
+        }
       } catch (err) {
         console.error(err);
-        toast('Could not read image clearly. Please try again.', 'err');
+        toast('OCR scan error. Please try again.', 'err');
       } finally {
         statusBox.classList.add('hidden');
         input.value = '';
