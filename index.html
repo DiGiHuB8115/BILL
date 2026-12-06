@@ -9,7 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="apple-touch-icon" href="https://i.imgur.com/GLqbAYC.png" />
+  <link rel="icon" type="image/png" href="https://ibb.co/yF7PP6v4" />
+  <link rel="apple-touch-icon" href="https://ibb.co/yF7PP6v4" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -23,6 +24,29 @@
     .inp:focus { outline:none; border-color:#00a8ff; box-shadow:0 0 0 2px rgba(0,168,255,0.2); }
     .grad { background:linear-gradient(135deg,#00a8ff,#00cc66); color:#fff; }
     .caps { text-transform: uppercase; }
+
+
+    /* Blinking Green Connected & Red Disconnected Status Badge */
+    .status-blink-green {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1.5px solid #34d399;
+      color: #6ee7b7;
+      animation: statusGreenBlink 1.3s infinite ease-in-out;
+    }
+    @keyframes statusGreenBlink {
+      0%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(16, 185, 129, 0.75); border-color: #34d399; }
+      50% { opacity: 0.45; box-shadow: 0 0 2px rgba(16, 185, 129, 0.15); border-color: rgba(52, 211, 153, 0.35); }
+    }
+    .status-blink-red {
+      background: rgba(239, 68, 68, 0.22);
+      border: 1.5px solid #f87171;
+      color: #fca5a5;
+      animation: statusRedBlink 1.3s infinite ease-in-out;
+    }
+    @keyframes statusRedBlink {
+      0%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(239, 68, 68, 0.75); border-color: #f87171; }
+      50% { opacity: 0.45; box-shadow: 0 0 2px rgba(239, 68, 68, 0.15); border-color: rgba(248, 113, 113, 0.35); }
+    }
 
     /* Blinking Green NEW BILL Text Only (No Box/Column) */
     .new-bill-blink-text {
@@ -260,17 +284,21 @@
   <!-- Header -->
   <header class="card rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
-      <img id="headerLogoImg" src="https://i.imgur.com/GLqbAYC.png" alt="DiGi HuB" class="w-11 h-11 rounded-full object-cover border border-sky-400/50" onerror="this.style.display='none'" />
+      <img id="headerLogoImg" src="https://ibb.co/yF7PP6v4" alt="DiGi HuB" class="w-11 h-11 rounded-full object-cover border border-sky-400/50" onerror="this.style.display='none'" />
       <div>
         <h1 class="text-xl font-extrabold"><span style="color:#00a8ff">DiGi</span> <span style="color:#00cc66">HuB</span> <span class="text-xs font-semibold opacity-80">AI Bill Pay & Sheet Sync</span></h1>
         <p id="clock" class="text-xs font-semibold" style="color:var(--mu)">Loading Date & Time...</p>
       </div>
     </div>
-    <div class="flex items-center gap-2 flex-wrap">
+    <div class="flex items-center gap-2.5 flex-wrap">
       <button id="installAppBtn" type="button" onclick="triggerPWAInstall()" class="hidden grad px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer shadow">📲 Install App</button>
-      <span id="badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400">Sheet URL Not Set</span>
-      <button id="syncBtn" type="button" onclick="fetchSheetData(false)" class="card px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:border-sky-400">Sync Sheet</button>
-      <button id="themeBtn" type="button" onclick="toggleTheme()" class="card px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer hover:border-sky-400">Day / Night</button>
+      <span id="badge" class="status-blink-red px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide">Sheet Not Connected</span>
+      <button id="themeBtn" type="button" onclick="toggleTheme()" title="Switch Day / Night Mode" class="p-2.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 text-amber-400 hover:bg-amber-400/30 hover:scale-105 transition-all cursor-pointer shadow-md flex items-center justify-center">
+        <svg id="themeSunMoonIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="5" fill="#FACC15"/>
+          <path d="M12 2V4M12 20V22M4.93 4.93L6.34 6.34M17.66 17.66L19.07 19.07M2 12H4M20 12H22M4.93 19.07L6.34 17.66M17.66 6.34L19.07 4.93" stroke="#FACC15" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -307,7 +335,6 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <!-- New / Edit Bill Form -->
       <section class="lg:col-span-5 card rounded-2xl p-5">
-        <!-- Blinking Green NEW BILL Letter-Only Header + 3 Extra-Large Icons -->
         <div class="flex items-center justify-between gap-1.5 mb-3">
           <div class="pl-1 flex items-center gap-2 shrink-0">
             <h2 id="formHeading" class="new-bill-blink-text text-2xl sm:text-3xl font-black tracking-wider uppercase whitespace-nowrap">
@@ -316,11 +343,9 @@
           </div>
 
           <div class="flex items-center gap-1.5 sm:gap-2">
-            <!-- File (Multi-Bill Folder) & Camera Inputs -->
             <input type="file" id="ocrFileInp" accept="image/*" multiple class="hidden" onchange="processMultiBillOCR(this)" />
             <input type="file" id="ocrCamInp" accept="image/*" capture="environment" class="hidden" onchange="processMultiBillOCR(this)" />
             
-            <!-- 1. Windows 11 Style Folder Icon -->
             <button type="button" id="folderIconBtn" onclick="triggerFolderIcon()" title="Upload Bill Folder / Multiple Screenshots (AI OCR)" class="icon-btn-clean folder-win11 select-none">
               <svg width="70" height="70" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -342,7 +367,6 @@
               </svg>
             </button>
 
-            <!-- 2. iPhone Style Camera Icon with Flash -->
             <button type="button" onclick="$('ocrCamInp').click()" title="Capture Bill Photo (AI OCR)" class="icon-btn-clean cam-iphone select-none">
               <svg width="70" height="70" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -371,7 +395,6 @@
               <span class="cam-flash-ring"></span>
             </button>
 
-            <!-- 3. History Icon (Document Page with Rotating Clock) -->
             <button id="openOldBillBtn" type="button" title="Old Bills & History" class="icon-btn-clean history-icon-btn select-none">
               <svg width="70" height="70" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -400,7 +423,6 @@
           </div>
         </div>
 
-        <!-- OCR & AI Validation Status Indicator -->
         <div id="ocrStatus" class="hidden mb-3 px-3 py-2.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="animate-spin">⏳</span> <span id="ocrStatusText">Enhancing & scanning bill...</span>
@@ -408,7 +430,6 @@
           <span class="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-black">AI VALIDATION</span>
         </div>
 
-        <!-- Dynamic Graphical Service Type Tags -->
         <div id="ocrExtractedTags" class="hidden mb-3 p-3 rounded-2xl bg-slate-900/90 border-2 border-emerald-500/45 space-y-2 shadow-lg">
           <div class="flex items-center justify-between text-[11px] font-extrabold text-emerald-400">
             <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> ACTIVE SERVICE TAGS (SEPARATE BILLS):</span>
@@ -418,7 +439,6 @@
         </div>
 
         <form id="billForm" class="space-y-3.5">
-          <!-- Multi-Bill & Billing Mode Panel -->
           <div class="rounded-xl p-3 bg-sky-500/10 border border-sky-500/30 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">⚡ Multi-Bill & Billing Mode</span>
@@ -427,12 +447,12 @@
               </button>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-bold">
-              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-sky-500/40 text-sky-300">
-                <input type="radio" name="billSplitMode" value="split" checked onchange="calc()" class="accent-sky-400" />
+              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-slate-700/70">
+                <input type="radio" name="billSplitMode" value="split" onchange="calc()" class="accent-sky-400" />
                 <span>Split Separate Bills</span>
               </label>
-              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-slate-700/70">
-                <input type="radio" name="billSplitMode" value="combined" onchange="calc()" class="accent-emerald-400" />
+              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-300">
+                <input type="radio" name="billSplitMode" value="combined" checked onchange="calc()" class="accent-emerald-400" />
                 <span>Single Combined</span>
               </label>
             </div>
@@ -442,7 +462,6 @@
             </label>
           </div>
 
-          <!-- Full Width Phone Number (Built-in +91 Prefix & Saved Consumer Lookup) -->
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="text-xs font-semibold" style="color:var(--mu)">Phone Number *</label>
@@ -452,7 +471,6 @@
               <span class="absolute left-3.5 text-base font-extrabold text-sky-400 select-none">+91</span>
               <input id="pNum" type="tel" required pattern="[0-9]{10}" maxlength="10" class="inp w-full pl-12 pr-4 py-3 rounded-xl text-lg font-extrabold tracking-wide" placeholder="ENTER 10 DIGIT PHONE" />
             </div>
-            <!-- Saved Consumer Numbers Quick-Select Bar (Appears when a 10-digit phone has saved consumer IDs) -->
             <div id="savedConsumersPanel" class="hidden mt-2 p-3 rounded-xl bg-slate-900/90 border border-sky-500/45 space-y-2 shadow-lg">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-extrabold text-sky-300">📋 Saved Consumer Numbers (<span id="savedConsumersCount">0</span>):</span>
@@ -465,14 +483,12 @@
             </div>
           </div>
 
-          <!-- Primary Bill Entry Card (#1) -->
           <div class="rounded-xl p-3 border border-sky-500/25 bg-slate-900/30 space-y-3">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-black uppercase text-sky-400">Bill #1 (Primary)</span>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Customer Receipt: PAID ✓</span>
             </div>
 
-            <!-- Vibrant Colorful Glass Service Type Dropdown -->
             <div class="relative" id="serviceDropdownWrapper">
               <div class="flex items-center justify-between mb-1">
                 <label class="text-xs font-semibold" style="color:var(--mu)">Service Type *</label>
@@ -489,25 +505,20 @@
                 </svg>
               </button>
 
-              <!-- Glass Dropdown Menu with Colorful Service Tabs -->
               <div id="glassSrvMenu" class="glass-srv-menu hidden absolute left-0 right-0 mt-2 p-2.5 rounded-2xl z-40 space-y-2 max-h-80 overflow-y-auto">
-                <!-- Rendered dynamically by JS -->
               </div>
             </div>
 
-            <!-- Full Width Consumer Number -->
             <div>
               <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Consumer Number *</label>
               <input id="conNum" type="text" required class="inp caps w-full px-4 py-3 rounded-xl text-lg font-extrabold tracking-wide" placeholder="ENTER CONSUMER ID" />
             </div>
             
-            <!-- Full Width Customer Name -->
             <div>
               <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Customer Name * <span id="autoFillBadge" class="hidden text-[10px] text-emerald-400 font-bold ml-1">(Auto-filled)</span></label>
               <input id="cName" type="text" required class="inp caps w-full px-4 py-3 rounded-xl text-lg font-extrabold tracking-wide" placeholder="ENTER CUSTOMER NAME" />
             </div>
 
-            <!-- Bill Amount + Service Charge -->
             <div class="flex items-end gap-2.5">
               <div class="flex-1">
                 <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Bill Amount (₹) *</label>
@@ -526,10 +537,8 @@
             </div>
           </div>
 
-          <!-- Extra Split Bills Container -->
           <div id="extraBillsContainer" class="space-y-3"></div>
 
-          <!-- Total Amount Display -->
           <div class="rounded-xl p-3.5 flex justify-between items-center bg-emerald-500/15 border border-emerald-500/30">
             <div>
               <span class="text-sm font-bold block">Total Amount:</span>
@@ -538,9 +547,7 @@
             <span id="totDisp" class="text-2xl font-extrabold text-emerald-400">₹12.00</span>
           </div>
 
-          <!-- Perfectly Aligned Action Icons Bar -->
           <div class="grid grid-cols-5 items-center justify-items-center gap-1 pt-2 w-full">
-            <!-- 1. Floppy Disk Icon (Save) -->
             <button type="submit" id="subBtn" title="Save Bill (DB: Pending | Receipt: Paid)" class="icon-btn-clean action-logo-btn select-none">
               <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -560,7 +567,6 @@
               </svg>
             </button>
 
-            <!-- 2. Modern Glossy Adobe PDF Icon -->
             <button type="button" onclick="quickActionReceipt('pdf')" title="Preview & Download PDF Receipt" class="icon-btn-clean action-logo-btn select-none">
               <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -582,7 +588,6 @@
               </svg>
             </button>
 
-            <!-- 3. HD PNG Image Icon -->
             <button type="button" onclick="quickActionReceipt('png')" title="Preview & Download HD PNG Receipt" class="icon-btn-clean action-logo-btn select-none">
               <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -600,7 +605,6 @@
               </svg>
             </button>
 
-            <!-- 4. Pure Original 3D Graphic WhatsApp Emblem Only -->
             <button type="button" onclick="quickActionReceipt('wa')" title="Preview & Send Receipt to WhatsApp" class="icon-btn-clean action-logo-btn select-none">
               <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -620,7 +624,6 @@
               </svg>
             </button>
 
-            <!-- 5. Aligned Animated Red Waste Bin Icon (Clear Form) -->
             <button id="clrBtn" type="button" onclick="triggerTrashClear()" title="Clear Form" class="trash-bin-btn select-none">
               <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -644,7 +647,7 @@
         </form>
       </section>
 
-      <!-- Recorded Bills Table with Colorful Letter-Only Section Header -->
+      <!-- Recorded Bills Table -->
       <section class="lg:col-span-7 card rounded-2xl p-5 flex flex-col">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <div class="flex items-center gap-3">
@@ -748,7 +751,6 @@
         </div>
       </div>
 
-      <!-- Source-wise Paid Breakdown Bar -->
       <div id="sourceBreakdownSection" class="hidden mt-3 pt-3 border-t border-sky-500/20">
         <div class="text-[11px] font-extrabold uppercase text-sky-400 mb-2">💳 Paid Breakdown by Payment Source</div>
         <div id="sourceBreakdownList" class="flex flex-wrap gap-2"></div>
@@ -781,12 +783,18 @@
       </div>
 
       <div id="bottomServicesGrid" class="hidden grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-4 pt-4 border-t border-sky-500/25">
-        <!-- Rendered dynamically by JS -->
       </div>
     </section>
 
-    <!-- Bottom Utility Buttons Bar: Setup & Web App URL + Test Receipt & Edit Logo/Sign -->
+    <!-- Bottom Utility Buttons Bar -->
     <footer class="card rounded-2xl p-4 border-2 border-sky-500/35 flex flex-wrap items-center justify-center gap-4">
+      <button id="syncBtn" type="button" onclick="fetchSheetData(false)" class="px-6 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold cursor-pointer flex items-center gap-2.5 bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/50 shadow-xl hover:scale-[1.02] transition-transform">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        <span>Sync Sheet</span>
+      </button>
+
       <button type="button" onclick="openSetupModal()" class="grad px-6 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold cursor-pointer flex items-center gap-2.5 shadow-xl hover:scale-[1.02] transition-transform">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -811,7 +819,6 @@
         <button type="button" onclick="closePaymentSourceModal()" class="text-slate-300 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600">✕ Close</button>
       </div>
 
-      <!-- Category Tabs (Credit Card, Wallet, Bank, + Add Category) -->
       <div>
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[11px] font-extrabold uppercase text-sky-400">1. Payment Category</span>
@@ -821,14 +828,12 @@
         </div>
         <div id="payCatTabsContainer" class="flex flex-wrap gap-2"></div>
 
-        <!-- Inline Add New Category Box -->
         <div id="newPayCatBox" class="hidden mt-2.5 p-3 rounded-xl bg-slate-800/90 border border-emerald-500/40 flex gap-2">
           <input id="newPayCatInp" type="text" placeholder="NEW CATEGORY (E.G., UPI / DEBIT CARD / CASH)" class="inp caps flex-1 px-3 py-2 rounded-xl text-xs font-extrabold" />
           <button type="button" onclick="addNewPaymentCategory()" class="grad px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">Add</button>
         </div>
       </div>
 
-      <!-- Source Items List under Selected Category -->
       <div>
         <div class="flex items-center justify-between mb-1.5">
           <span id="paySrcListHeading" class="text-[11px] font-extrabold uppercase text-purple-300">2. Select Source (Last Clicked = Default)</span>
@@ -837,7 +842,6 @@
         <div id="paySrcItemsList" class="max-h-52 overflow-y-auto space-y-2 pr-1"></div>
       </div>
 
-      <!-- Inline Add New Source Item Box (With Auto-Complete Suggestions) -->
       <div class="p-3 rounded-xl bg-slate-800/80 border border-sky-500/35 space-y-2">
         <label id="addPaySrcItemLabel" class="text-[11px] font-extrabold text-sky-300 block">+ Add New Source to Category</label>
         <div class="flex gap-2">
@@ -847,7 +851,6 @@
         </div>
       </div>
 
-      <!-- Confirm / Save Footer -->
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-700">
         <button type="button" onclick="closePaymentSourceModal()" class="card px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
         <button type="button" id="confirmPaySrcSaveBtn" onclick="confirmBillPaymentWithSource()" class="grad px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer shadow-lg">✓ Save & Mark Paid</button>
@@ -863,7 +866,6 @@
         <button type="button" onclick="closeSetupModal()" class="text-slate-300 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600">✕ Close</button>
       </div>
 
-      <!-- Google Sheet Web App URL -->
       <div class="space-y-2 bg-slate-800/70 p-4 rounded-xl border border-slate-700">
         <h4 class="text-sm font-bold text-red-400">Google Sheet Web App URL</h4>
         <p class="text-xs text-slate-300">Paste your deployed Google Apps Script Web App URL below to sync bills and payment status.</p>
@@ -874,7 +876,6 @@
         </div>
       </div>
 
-      <!-- Primary Logo, Secondary PNG Logo & Signature Customization -->
       <div class="space-y-3 bg-slate-800/70 p-4 rounded-xl border border-emerald-500/35">
         <div class="flex items-center justify-between">
           <h4 class="text-sm font-bold text-emerald-400">🧾 Receipt Logos (Primary + Custom PNG) & Signature</h4>
@@ -883,7 +884,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="text-xs font-bold text-slate-300 block mb-1">Main Shop Logo (URL or PNG File)</label>
-            <input id="brandLogoInp" type="text" value="https://i.imgur.com/GLqbAYC.png" placeholder="https://..." class="inp w-full px-3 py-2 rounded-xl text-xs font-mono mb-1.5" />
+            <input id="brandLogoInp" type="text" value="https://ibb.co/yF7PP6v4" placeholder="https://..." class="inp w-full px-3 py-2 rounded-xl text-xs font-mono mb-1.5" />
             <input type="file" accept="image/png,image/*" onchange="uploadBrandImageFile(this, 'primary')" class="text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-500/25 file:text-sky-300 cursor-pointer" />
           </div>
           <div>
@@ -902,7 +903,6 @@
         </div>
       </div>
 
-      <!-- Admin Security Password -->
       <div class="space-y-2 bg-slate-800/70 p-4 rounded-xl border border-slate-700">
         <h4 class="text-sm font-bold text-sky-400">🔐 Bill Edit & Delete Security Password</h4>
         <p class="text-xs text-slate-300">Default bill password: <b class="text-sky-400">1234</b> • Service manager password: <b class="text-amber-400">1225</b></p>
@@ -1001,7 +1001,6 @@
         <button id="closeBtn" type="button" onclick="closeReceiptModal()" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer px-3 py-1.5 rounded-lg border border-slate-600 hover:border-slate-400">✕ Close</button>
       </div>
 
-      <!-- Inline Primary Logo, Second PNG Logo & Signature Editor inside Preview Modal -->
       <div class="space-y-2 bg-slate-800/85 p-3 rounded-xl border border-slate-700">
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -1026,37 +1025,31 @@
 
       <div class="bg-slate-200 p-4 rounded-xl overflow-auto max-h-[50vh] flex justify-center">
         <div id="printArea" class="shadow-xl text-[11px] leading-snug">
-          <!-- Top Logos Header: DiGi HuB + Optional Custom Second PNG Logo -->
           <div class="flex items-center justify-between border-b-2 border-sky-600 pb-2 mb-2">
             <div class="flex items-center gap-1.5">
-              <img id="rLogoImg" src="https://i.imgur.com/GLqbAYC.png" crossorigin="anonymous" alt="DiGi HuB" class="w-8 h-8 rounded-full object-cover border border-sky-500" onerror="this.style.display='none'" />
+              <img id="rLogoImg" src="https://ibb.co/yF7PP6v4" crossorigin="anonymous" alt="DiGi HuB" class="w-8 h-8 rounded-full object-cover border border-sky-500" onerror="this.style.display='none'" />
               <div>
                 <div class="font-black text-sm leading-none tracking-tight"><span style="color:#0284c7">DiGi</span> <span style="color:#059669">HuB</span></div>
                 <div class="text-[8px] font-bold text-slate-600 uppercase">Online Services</div>
               </div>
             </div>
-            <!-- Custom Second PNG Logo Slot -->
             <div id="rSecondLogoWrap" class="hidden items-center justify-end">
               <img id="rSecondLogoImg" src="" crossorigin="anonymous" alt="Partner Logo" class="h-8 max-w-[78px] object-contain" />
             </div>
           </div>
 
-          <!-- Receipt Title & Status Pill -->
           <div class="text-center bg-sky-50 border border-sky-200 rounded py-1 px-1.5 mb-2 flex items-center justify-between">
             <span class="text-[9px] font-black text-sky-900 uppercase tracking-wider">PAYMENT RECEIPT</span>
             <span id="rStatusBadge" class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-600 text-white uppercase tracking-wider">PAID ✓</span>
           </div>
 
-          <!-- Step-by-Step Details -->
           <div id="rDetails" class="space-y-1 text-[10.5px]"></div>
 
-          <!-- Authorized Signature & Stamp Line -->
           <div class="mt-2 pt-1.5 border-t border-slate-300 flex items-center justify-between text-[8.5px] text-slate-600">
             <span>Verified e-Receipt</span>
             <span id="rSignText" class="font-bold italic text-slate-800">Auth. Sign - DiGi HuB</span>
           </div>
 
-          <!-- Customer Message & Thank You Footer -->
           <div class="border-t border-dashed border-slate-400 mt-2 pt-2 text-center space-y-1">
             <p class="text-[9px] font-semibold text-slate-700">Customer Copy • Valid Utility Bill Receipt</p>
             <p class="text-[8.5px] text-slate-600">Please keep this receipt for future reference. Queries? Contact DiGi HuB.</p>
@@ -1067,7 +1060,6 @@
         </div>
       </div>
 
-      <!-- Popup Action Buttons Below Preview -->
       <div class="space-y-2 pt-1">
         <div class="grid grid-cols-3 gap-2">
           <button id="printBtn" type="button" onclick="window.print()" class="grad py-2.5 px-2 rounded-xl text-xs font-extrabold cursor-pointer text-center shadow-lg">🖨️ Print</button>
@@ -1090,12 +1082,11 @@
     let editingSrvIndex = null, selectedSrvIconKey = 'bolt', selectedSrvColorKey = 'amber';
     let isServiceSectionExpanded = false;
     let shareQueue = [], shareQueueIdx = 0;
-    let brandLogoUrl = 'https://i.imgur.com/GLqbAYC.png';
+    let brandLogoUrl = 'https://ibb.co/yF7PP6v4';
     let secondLogoUrl = '';
     let brandSignText = 'Auth. Sign - DiGi HuB';
     let currentPhoneSavedConsumers = [];
 
-    // --- Payment Sources State (Bank, Credit Card, Wallet, Custom Categories + Last Clicked Default) ---
     const DEFAULT_PAYMENT_SOURCES = {
       'CREDIT CARD': ['HDFC CREDIT CARD', 'SBI CREDIT CARD', 'ICICI CREDIT CARD'],
       'WALLET': ['SHOP WALLET', 'POCKET WALLET', 'PAYTM / PHONEPE WALLET'],
@@ -1127,7 +1118,6 @@
       b._t = setTimeout(() => b.classList.add('hidden'), 3200);
     };
 
-    // --- Payment Sources Persistence & Google Sheet Sync ---
     function savePaymentSourcesLocal() {
       try {
         localStorage.setItem('dh_payment_sources_v1', JSON.stringify(paymentSources));
@@ -1149,7 +1139,6 @@
       }
     }
 
-    // Open Payment Source Modal when clicking "Paid" on a Pending Bill
     function openPaidSourceModal(billNo) {
       const target = bills.find(b => b.billNo === billNo);
       if (!target) return;
@@ -1181,7 +1170,6 @@
       $('paymentSourceModal').classList.add('flex');
     }
 
-    // Open Payment Source Manager directly from bottom "+ Add Payment Sources" button
     function openPaymentSourceManager() {
       activePayModalBillNo = null;
       isPayManageOnlyMode = true;
@@ -1241,7 +1229,6 @@
       } else {
         activePaySourceItem = items[0] || '';
       }
-      // Remember last clicked category as default if it has an item
       if (activePaySourceItem) {
         defaultPaySelection = { category: activePayCat, source: activePaySourceItem };
         savePaymentSourcesLocal();
@@ -1251,7 +1238,6 @@
 
     function selectPaymentSourceItem(itemName) {
       activePaySourceItem = itemName;
-      // Set last clicked source as default for future payments
       defaultPaySelection = { category: activePayCat, source: itemName };
       savePaymentSourcesLocal();
       renderPaymentSourceModal();
@@ -1379,7 +1365,6 @@
       await markAsPaid(billNo, chosenCat, chosenSource);
     }
 
-    // Setup Pop-up Modal Open/Close
     function openSetupModal() {
       applyBrandingToDOM();
       if ($('urlInp')) $('urlInp').value = url;
@@ -1392,7 +1377,6 @@
       $('setupModal').classList.remove('flex');
     }
 
-    // Upload Local PNG File Directly for Main Logo or Second Logo
     function uploadBrandImageFile(input, targetType) {
       const file = input.files && input.files[0];
       if (!file) return;
@@ -1421,7 +1405,6 @@
       toast('Second logo removed!', 'warn');
     }
 
-    // Branding & Receipt Tester Functions
     function applyBrandingToDOM() {
       if ($('headerLogoImg') && brandLogoUrl) {
         $('headerLogoImg').src = brandLogoUrl;
@@ -1454,7 +1437,7 @@
     }
 
     function saveBrandingSettings() {
-      brandLogoUrl = ($('brandLogoInp').value.trim()) || 'https://i.imgur.com/GLqbAYC.png';
+      brandLogoUrl = ($('brandLogoInp').value.trim()) || 'https://ibb.co/yF7PP6v4';
       secondLogoUrl = ($('secondLogoInp').value.trim()) || '';
       brandSignText = ($('brandSignInp').value.trim()) || 'Auth. Sign - DiGi HuB';
       try {
@@ -1467,7 +1450,7 @@
     }
 
     function resetBrandingSettings() {
-      brandLogoUrl = 'https://i.imgur.com/GLqbAYC.png';
+      brandLogoUrl = 'https://ibb.co/yF7PP6v4';
       secondLogoUrl = '';
       brandSignText = 'Auth. Sign - DiGi HuB';
       try {
@@ -1480,7 +1463,7 @@
     }
 
     function liveUpdateModalBranding() {
-      brandLogoUrl = ($('modalLogoInp').value.trim()) || 'https://i.imgur.com/GLqbAYC.png';
+      brandLogoUrl = ($('modalLogoInp').value.trim()) || 'https://ibb.co/yF7PP6v4';
       secondLogoUrl = ($('modalSecondLogoInp').value.trim()) || '';
       brandSignText = ($('modalSignInp').value.trim()) || 'Auth. Sign - DiGi HuB';
       try {
@@ -1507,7 +1490,6 @@
       openReceiptModal(sampleOrCurrent);
     }
 
-    // Saved Consumer Numbers Lookup by Phone (Local + Google Sheet)
     function hideSavedConsumersPanel() {
       const panel = $('savedConsumersPanel');
       if (panel) panel.classList.add('hidden');
@@ -1629,7 +1611,7 @@
 
     function selectAllSavedConsumers() {
       if (!currentPhoneSavedConsumers.length) return;
-      const splitRadio = document.querySelector('input[name="billSplitMode"][value="split"]');
+      const splitRadio = document.querySelector('input[name="billSplitMode"][value="combined"]');
       if (splitRadio) splitRadio.checked = true;
 
       const first = currentPhoneSavedConsumers[0];
@@ -1655,7 +1637,6 @@
       toast(`Loaded all ${currentPhoneSavedConsumers.length} saved consumer IDs!`);
     }
 
-    // Dynamic Graphical Service Type Tags Updater
     function updateDynamicServiceTagsUI(explicitList = null) {
       const tagsBox = $('ocrExtractedTags');
       const tagBtns = $('ocrTagButtons');
@@ -1715,7 +1696,6 @@
       }).join('');
     }
 
-    // Re-index Extra Bills Sequentially (#2, #3, #4...) whenever added or removed
     function reindexExtraBills() {
       const cards = document.querySelectorAll('#extraBillsContainer .extra-bill-card');
       cards.forEach((card, index) => {
@@ -1728,7 +1708,6 @@
       });
     }
 
-    // Extra Service Dropdown Helper for Additional Bills
     function toggleExtraServiceMenu(e, btn) {
       if (e) e.stopPropagation();
       const wrap = btn.closest('.extra-srv-dropdown-wrapper');
@@ -1807,7 +1786,6 @@
       }
     }
 
-    // Multi-Bill Split Management Functions
     function addExtraBillEntry(prefill = null) {
       if (editingBillNo) {
         toast('Finish editing current bill before adding split entries.', 'warn');
@@ -1834,7 +1812,6 @@
           <button type="button" onclick="removeExtraBillEntry(this)" title="Remove Bill" class="w-8 h-8 rounded-full bg-red-600 hover:bg-red-500 text-white font-black text-base flex items-center justify-center cursor-pointer shadow-md border border-red-300/60 transition-transform active:scale-90">✕</button>
         </div>
 
-        <!-- Same Large Glass Service Type Dropdown as Primary -->
         <div class="relative extra-srv-dropdown-wrapper">
           <div class="flex items-center justify-between mb-1">
             <label class="text-xs font-semibold" style="color:var(--mu)">Service Type *</label>
@@ -1848,19 +1825,16 @@
           <div class="extra-glass-srv-menu glass-srv-menu hidden absolute left-0 right-0 mt-2 p-2.5 rounded-2xl z-40 space-y-2 max-h-80 overflow-y-auto"></div>
         </div>
 
-        <!-- Same Large Consumer Number Input -->
         <div>
           <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Consumer Number *</label>
           <input type="text" required value="${pCon}" class="extra-con-num inp caps w-full px-4 py-3 rounded-xl text-lg font-extrabold tracking-wide" placeholder="ENTER CONSUMER ID" oninput="this.value=this.value.toUpperCase(); autoFillExtraBill(this); updateDynamicServiceTagsUI();" />
         </div>
 
-        <!-- Same Large Customer Name Input -->
         <div>
           <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Customer Name *</label>
           <input type="text" required value="${pName}" class="extra-cust-name inp caps w-full px-4 py-3 rounded-xl text-lg font-extrabold tracking-wide" placeholder="ENTER CUSTOMER NAME" oninput="this.value=this.value.toUpperCase()" />
         </div>
 
-        <!-- Same Large Bill Amount & Service Charge Inputs -->
         <div class="flex items-end gap-2.5">
           <div class="flex-1">
             <label class="text-xs font-semibold block mb-1" style="color:var(--mu)">Bill Amount (₹) *</label>
@@ -1920,7 +1894,6 @@
       }
     }
 
-    // Pop-up Queue Sharing Logic
     function startShareQueue(items) {
       if (!items || !items.length) return;
       shareQueue = items;
@@ -1987,7 +1960,6 @@
       }
     }
 
-    // Toggle Service Management List
     function toggleServiceManagerSection() {
       isServiceSectionExpanded = !isServiceSectionExpanded;
       const grid = $('bottomServicesGrid');
@@ -2015,7 +1987,6 @@
       }
     }
 
-    // Custom SVG Symbols Library for Services
     const SERVICE_ICONS = {
       bolt: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14H12L11 22L20 10H12L13 2Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
       water: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 2.5C12 2.5 5 10.2 5 15C5 18.866 8.13401 22 12 22C15.866 22 19 18.866 19 15C19 10.2 12 2.5 12 2.5Z" fill="#38BDF8" stroke="#BAE6FD" stroke-width="1.6"/></svg>`,
@@ -2052,6 +2023,9 @@
 
     function saveServicesLocal() {
       try { localStorage.setItem('dh_service_list_v2', JSON.stringify(serviceList)); } catch (e) {}
+      if (typeof url === 'string' && url.startsWith('https://')) {
+        postSheet({ action: 'syncServices', services: serviceList });
+      }
     }
 
     function getServiceObj(name) {
@@ -2265,7 +2239,6 @@
       }, '1225');
     }
 
-    // Collect All Form Entries
     function collectAllFormBills() {
       const cName = $('cName').value.trim().toUpperCase();
       const conNum = $('conNum').value.trim().toUpperCase();
@@ -2624,9 +2597,20 @@
       return '';
     }
 
+    function updateThemeIcon(isLight) {
+      const ico = $('themeSunMoonIcon');
+      if (!ico) return;
+      if (isLight) {
+        ico.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#FACC15" stroke="#EAB308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+      } else {
+        ico.innerHTML = `<circle cx="12" cy="12" r="5" fill="#FACC15"/><path d="M12 2V4M12 20V22M4.93 4.93L6.34 6.34M17.66 17.66L19.07 19.07M2 12H4M20 12H22M4.93 19.07L6.34 17.66M17.66 6.34L19.07 4.93" stroke="#FACC15" stroke-width="2.4" stroke-linecap="round"/>`;
+      }
+    }
+
     function toggleTheme() {
       const l = document.body.classList.toggle('light');
       try { localStorage.setItem('dh_theme', l ? 'light' : 'dark'); } catch (e) {}
+      updateThemeIcon(l);
       setActiveService($('sType').value, false);
       document.querySelectorAll('.extra-bill-card').forEach(card => {
         applyExtraServiceVisuals(card, card.dataset.srv || 'KSEB', false);
@@ -2828,7 +2812,7 @@
         bills = JSON.parse(localStorage.getItem('dh_bills') || '[]');
         url = localStorage.getItem('dh_url') || '';
         adminPass = localStorage.getItem('dh_pass') || '1234';
-        brandLogoUrl = localStorage.getItem('dh_brand_logo') || 'https://i.imgur.com/GLqbAYC.png';
+        brandLogoUrl = localStorage.getItem('dh_brand_logo') || 'https://ibb.co/yF7PP6v4';
         secondLogoUrl = localStorage.getItem('dh_second_logo') || '';
         brandSignText = localStorage.getItem('dh_brand_sign') || 'Auth. Sign - DiGi HuB';
         const savedSrvs = JSON.parse(localStorage.getItem('dh_service_list_v2') || 'null');
@@ -2841,7 +2825,7 @@
         if (savedDefPay && savedDefPay.category) {
           defaultPaySelection = savedDefPay;
         }
-        if (localStorage.getItem('dh_theme') === 'light') document.body.classList.add('light');
+        if (localStorage.getItem('dh_theme') === 'light') { document.body.classList.add('light'); updateThemeIcon(true); } else { updateThemeIcon(false); }
       } catch (e) {
         bills = [];
         serviceList = [...DEFAULT_SERVICES];
@@ -2857,11 +2841,11 @@
       const b = $('badge');
       if (!b) return;
       if (url.startsWith('https://')) {
-        b.textContent = 'Sheet Connected';
-        b.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400';
+        b.textContent = '● Sheet Connected';
+        b.className = 'status-blink-green px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide';
       } else {
-        b.textContent = 'Sheet URL Not Set';
-        b.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400';
+        b.textContent = '● Sheet Not Connected';
+        b.className = 'status-blink-red px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide';
       }
     }
 
