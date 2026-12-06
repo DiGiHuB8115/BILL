@@ -1,24 +1,22 @@
 {
-  "name": "DiGi HuB — Bill Pay & Sheet Sync",
-  "short_name": "DiGi HuB Bills",
+  "name": "DiGi HuB — AI Bill Payment & Sheet Sync",
+  "short_name": "DiGi HuB",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
-  "orientation": "any",
   "icons": [
     {
-      "src": "https://i.imgur.com/GLqbAYC.png",
+      "src": "https://ibb.co/yF7PP6v4",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "https://i.imgur.com/GLqbAYC.png",
+      "src": "https://ibb.co/yF7PP6v4",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
