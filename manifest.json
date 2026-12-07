@@ -1,25 +1,25 @@
 {
-  "name": "DiGi HuB — AI Bill Pay & Sheet Sync",
-  "short_name": "DiGi HuB",
-  "description": "AI OCR Utility Bill Payment, A6 Receipt Printing & Google Sheet Automation",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
-  "icons": [
-    {
-      "src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    }
-  ]
+"name": "DiGi HuB — AI Bill Pay & Sheet Sync",
+"short_name": "DiGi HuB",
+"description": "AI OCR Utility Bill Payment, A6 Receipt Printing & Google Sheet Automation",
+"start_url": "./index.html",
+"scope": "./",
+"display": "standalone",
+"orientation": "portrait",
+"background_color": "#0b1120",
+"theme_color": "#0b1120",
+"icons": [
+{
+"src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
+"sizes": "192x192",
+"type": "image/png",
+"purpose": "any"
+},
+{
+"src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "any"
+}
+]
 }
