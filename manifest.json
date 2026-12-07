@@ -10,16 +10,16 @@
   "theme_color": "#0b1120",
   "icons": [
     {
-      "src": "https://ibb.co/yF7PP6v4",
+      "src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "https://ibb.co/yF7PP6v4",
+      "src": "https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
