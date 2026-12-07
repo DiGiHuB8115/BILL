@@ -2856,7 +2856,6 @@
         if (/CUSTOMER\s*NAME|CONSUMER\s*NAME|^NAME\s*[:\-]/i.test(lines[i])) {
           let collectedParts = [];
 
-          // Check inline text after label on same line
           let afterLabel = lines[i].replace(/.*?(CUSTOMER\s*NAME|CONSUMER\s*NAME|NAME)[:\.\-\s]*/i, '').toUpperCase();
           if (conNo) afterLabel = afterLabel.replace(conNo, '').trim();
           afterLabel = afterLabel.replace(/\b11\d{8,13}\b/g, '').replace(/[^A-Z\s\.\/\&]/g, '').trim();
@@ -2864,7 +2863,6 @@
             collectedParts.push(afterLabel);
           }
 
-          // Collect subsequent lines (1, 2, 3+ lines) until next UI section or digits
           for (let k = 1; k <= 4 && (i + k) < lines.length; k++) {
             const rawNext = lines[i + k].toUpperCase();
             if (stopSectionRegex.test(rawNext)) break;
@@ -2888,7 +2886,6 @@
         }
       }
 
-      // Fallback if label wasn't matched: check consumer number line and following lines
       if (!custName && conNo) {
         const conIdx = lines.findIndex(l => l.replace(/\s+/g, '').includes(conNo));
         if (conIdx !== -1) {
@@ -2921,35 +2918,91 @@
         }
       }
 
-      // 4. Amount to Pay Extraction
-      let billAmt = 0;
-      for (let i = 0; i < lines.length; i++) {
-        if (/AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE/i.test(lines[i])) {
-          const sameLineMatch = lines[i].match(/(?:₹|RS\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)/i);
-          if (sameLineMatch && parseFloat(sameLineMatch[1].replace(/,/g, '')) > 0) {
-            billAmt = parseFloat(sameLineMatch[1].replace(/,/g, ''));
-            break;
-          }
-          if (lines[i + 1]) {
-            const nextLineMatch = lines[i + 1].match(/(?:₹|RS\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)/i);
-            if (nextLineMatch && parseFloat(nextLineMatch[1].replace(/,/g, '')) > 0) {
-              billAmt = parseFloat(nextLineMatch[1].replace(/,/g, ''));
-              break;
+      // 4. Smart Currency-Symbol & Symbol-Less Amount Extraction
+      // Strips currency words/symbols (₹, Rs, INR, RUPEES, $, €, £, ¥) and fixes OCR misreading ₹ as leading '3' or '2'
+      // Works identically whether a currency symbol is present or absent, returning strictly pure numeric digits.
+      function cleanAndParseCurrencyToken(rawLine) {
+        if (!rawLine) return 0;
+        let s = String(rawLine).toUpperCase().trim();
+
+        // Remove all currency words, symbols, and non-numeric prefixes/suffixes
+        s = s.replace(/(?:RUPEES|RUPA|INR|RS\.?|₹|\$|€|£|¥)/g, ' ').trim();
+
+        // Match decimal currency format (e.g., "3814.00", "2814.00", "814.00", "1,528.00")
+        const decMatch = s.match(/([0-9,]+\.\d{2})/);
+        if (decMatch) {
+          let numStr = decMatch[1].replace(/,/g, '');
+          // If OCR prepended a fake digit ('3', '2', '7', '8', '5') from the ₹ symbol before a 3-to-5 digit bill amount
+          if (/^[23578]\d{3,4}\.\d{2}$/.test(numStr)) {
+            const stripped = numStr.slice(1);
+            const strippedRegex = new RegExp('(?:^|[^0-9])' + stripped.replace('.', '\\.') + '(?:[^0-9]|$)');
+            if (strippedRegex.test(upperText)) {
+              numStr = stripped;
+            } else if (/^[32]\d{3}\.\d{2}$/.test(numStr)) {
+              const rawTokenMatch = String(rawLine).match(/(?:^|\s)([23]\d{3}\.\d{2})(?:\s|$)/);
+              if (rawTokenMatch && !String(rawLine).includes(',')) {
+                numStr = stripped;
+              }
             }
           }
+          const cleanDigitsOnly = numStr.replace(/[^0-9.]/g, '');
+          const val = parseFloat(cleanDigitsOnly);
+          if (!isNaN(val) && val > 0 && val < 500000) return val;
+        }
+
+        // Fallback for integer amounts without decimals (with or without currency symbol)
+        const intMatch = s.match(/\b([1-9][0-9,]{0,5})\b/);
+        if (intMatch) {
+          let intStr = intMatch[1].replace(/,/g, '');
+          if (/^[23]\d{3}$/.test(intStr) && !String(rawLine).includes(',')) {
+            const strippedInt = intStr.slice(1);
+            const strippedIntRegex = new RegExp('(?:^|[^0-9])' + strippedInt + '(?:\.00)?(?:[^0-9]|$)');
+            if (strippedIntRegex.test(upperText)) {
+              intStr = strippedInt;
+            }
+          }
+          const cleanIntDigits = intStr.replace(/[^0-9]/g, '');
+          const val = parseFloat(cleanIntDigits);
+          if (!isNaN(val) && val > 0 && val < 500000) return val;
+        }
+        return 0;
+      }
+
+      let billAmt = 0;
+      let payBtnAmt = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (/^PAY\b/i.test(lines[i]) && /\d/.test(lines[i])) {
+          const v = cleanAndParseCurrencyToken(lines[i].replace(/^PAY\s*/i, ''));
+          if (v > 0) { payBtnAmt = v; break; }
         }
       }
 
-      if (!billAmt) {
-        const payBtnMatch = upperText.match(/(?:PAY|₹|RS\.?|INR)\s*([0-9,]+(?:\.\d{1,2})?)/i);
-        if (payBtnMatch && payBtnMatch[1]) {
-          const parsed = parseFloat(payBtnMatch[1].replace(/,/g, ''));
-          if (!isNaN(parsed) && parsed > 0 && parsed < 500000) billAmt = parsed;
+      for (let i = 0; i < lines.length; i++) {
+        if (/AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE/i.test(lines[i])) {
+          const afterLabel = lines[i].replace(/.*?(AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE)[:\-\=\s]*/i, '');
+          let v = cleanAndParseCurrencyToken(afterLabel);
+          if (!v && lines[i + 1]) {
+            v = cleanAndParseCurrencyToken(lines[i + 1]);
+          }
+          if (v > 0) {
+            if (payBtnAmt > 0 && String(v).endsWith(String(payBtnAmt)) && v !== payBtnAmt) {
+              billAmt = payBtnAmt;
+            } else {
+              billAmt = v;
+            }
+            break;
+          }
         }
       }
 
+      if (!billAmt && payBtnAmt > 0) {
+        billAmt = payBtnAmt;
+      }
+
       if (!billAmt) {
-        const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
+        const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)]
+          .map(m => cleanAndParseCurrencyToken(m[1]))
+          .filter(v => v > 0);
         if (allDecimals.length) billAmt = Math.max(...allDecimals);
       }
 
