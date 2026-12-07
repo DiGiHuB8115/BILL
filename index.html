@@ -2757,7 +2757,7 @@
       toast('Form cleared!', 'warn');
     }
 
-    function preprocessImageForOCR(file) {
+    function preprocessImageForOCR(file, zoomCropCenter = false) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -2765,20 +2765,40 @@
           const img = new Image();
           img.onload = () => {
             try {
-              const scale = img.width < 1200 ? 2 : 1.3;
+              const srcX = zoomCropCenter ? Math.round(img.width * 0.08) : 0;
+              const srcY = zoomCropCenter ? Math.round(img.height * 0.32) : 0;
+              const srcW = zoomCropCenter ? Math.round(img.width * 0.84) : img.width;
+              const srcH = zoomCropCenter ? Math.round(img.height * 0.34) : img.height;
+
+              const scale = zoomCropCenter ? 3.2 : (img.width < 1200 ? 2.4 : 1.6);
               const canvas = document.createElement('canvas');
-              canvas.width = Math.round(img.width * scale);
-              canvas.height = Math.round(img.height * scale);
+              canvas.width = Math.round(srcW * scale);
+              canvas.height = Math.round(srcH * scale);
               const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, canvas.width, canvas.height);
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height);
 
               const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const data = imgData.data;
+
+              // Detect if screenshot is Dark Mode (e.g., BHIM / GPay / PhonePe dark UI)
+              let lumSum = 0;
+              let sampleCount = 0;
+              for (let i = 0; i < data.length; i += 16) {
+                lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                sampleCount++;
+              }
+              const isDarkTheme = (lumSum / Math.max(1, sampleCount)) < 115;
+
               for (let i = 0; i < data.length; i += 4) {
-                const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                let contrasted = (gray - 128) * 1.45 + 128;
+                let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                if (isDarkTheme) {
+                  gray = 255 - gray; // Invert dark UI to crisp black text on white background
+                }
+                let contrasted = (gray - 128) * 1.65 + 128;
                 contrasted = Math.max(0, Math.min(255, contrasted));
                 data[i] = data[i + 1] = data[i + 2] = contrasted;
               }
@@ -2796,9 +2816,10 @@
       });
     }
 
-    function parseAndValidateBillOCR(rawText) {
-      const upperText = (rawText || '').toUpperCase();
-      const lines = (rawText || '').split('\n').map(l => l.trim()).filter(Boolean);
+    function parseAndValidateBillOCR(ocrData, zoomedOcrData = null) {
+      const rawText = (ocrData && ocrData.text) ? ocrData.text : String(ocrData || '');
+      const upperText = rawText.toUpperCase();
+      const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
 
       let detectedService = '';
       if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL') || upperText.includes('AUTHORITY')) {
@@ -2861,40 +2882,96 @@
         }
       }
 
-      let billAmt = 0;
-      const amountPatterns = [
-        /(?:NET\s*AMOUNT|TOTAL\s*AMOUNT|AMOUNT\s*TO\s*PAY|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE|AMOUNT\s*DUE|TO\s*PAY|PAYABLE)\s*[:\-\=\.]*\s*(?:RS\.?|INR|₹)?\s*([0-9,]+(?:\.\d{1,2})?)/i,
-        /(?:₹|RS\.?|INR)\s*([0-9,]+(?:\.\d{1,2})?)/i
+      // AI Smart Amount Extractor: Ignores dates (e.g., "DUE ON 30TH NOV", "2026") & prioritizes enlarged hero amount
+      const isDateOrNoiseLine = (lineStr) => {
+        const u = String(lineStr || '').toUpperCase();
+        if (/DUE\s*ON|DUE\s*DATE|BILL\s*DATE|BILL\s*FOR|\b\d{1,2}(?:ST|ND|RD|TH)\b|\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\b|\b202[4-9]\b/i.test(u)) {
+          return true;
+        }
+        return false;
+      };
+
+      const candidateScores = [];
+      const addCandidate = (val, score) => {
+        if (!isNaN(val) && val > 0 && val < 500000) {
+          if (conNo && String(Math.floor(val)) === conNo) return;
+          candidateScores.push({ val, score });
+        }
+      };
+
+      // 1. Inspect Tesseract Word Bounding Boxes to find the largest font-height amount (e.g., big ₹736.00)
+      const inspectWords = (dataObj, weightBoost = 0) => {
+        if (!dataObj || !Array.isArray(dataObj.words)) return;
+        dataObj.words.forEach(w => {
+          const txt = String(w.text || '').trim();
+          const lineTxt = (w.line && w.line.text) ? w.line.text : txt;
+          if (isDateOrNoiseLine(lineTxt)) return;
+          // Match currency numbers like ₹736.00, 2736.00 (misread ₹ as 2/7), 736.00, 1,250.50
+          const numMatch = txt.match(/^(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?([0-9,]+\.\d{2})$/i) || txt.match(/^(?:₹|RS\.?|INR)([0-9,]+(?:\.\d{1,2})?)$/i);
+          if (numMatch && numMatch[1]) {
+            const parsed = parseFloat(numMatch[1].replace(/,/g, ''));
+            const bboxHeight = w.bbox ? (w.bbox.y1 - w.bbox.y0) : 20;
+            let score = bboxHeight * 3 + weightBoost;
+            if (txt.includes('.')) score += 45; // Decimals (.00) are strong bill amount indicators
+            if (/₹|RS|INR/i.test(txt) || /₹|RS|INR/i.test(lineTxt)) score += 35;
+            if (/PAY|AMOUNT|TOTAL|DUE/i.test(lineTxt)) score += 30;
+            addCandidate(parsed, score);
+          }
+        });
+      };
+
+      inspectWords(ocrData, 0);
+      if (zoomedOcrData) inspectWords(zoomedOcrData, 25);
+
+      // 2. Line-by-line semantic check (strictly skipping date lines like "DUE ON 30TH NOV")
+      const allLinesToCheck = [
+        ...lines,
+        ...((zoomedOcrData && zoomedOcrData.text) ? zoomedOcrData.text.split('\n').map(l => l.trim()).filter(Boolean) : [])
       ];
 
-      for (const pat of amountPatterns) {
-        const m = upperText.match(pat);
-        if (m && m[1]) {
-          const parsed = parseFloat(m[1].replace(/,/g, ''));
-          if (!isNaN(parsed) && parsed > 0 && parsed < 500000) {
-            billAmt = parsed;
-            break;
-          }
-        }
-      }
+      for (let i = 0; i < allLinesToCheck.length; i++) {
+        const ln = allLinesToCheck[i];
+        if (isDateOrNoiseLine(ln)) continue;
 
-      if (!billAmt) {
-        for (let i = 0; i < lines.length; i++) {
-          if (/PAY|AMOUNT|TOTAL|DUE|₹|RS/i.test(lines[i])) {
-            const nums = [...lines[i].matchAll(/([0-9,]+(?:\.\d{1,2})?)/g)]
-              .map(x => parseFloat(x[1].replace(/,/g, '')))
-              .filter(n => !isNaN(n) && n >= 10 && n < 500000 && String(Math.floor(n)).length <= 6);
-            if (nums.length) {
-              billAmt = Math.max(...nums);
-              break;
+        if (/AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE|AMOUNT\s*DUE/i.test(ln)) {
+          // Check same line first
+          const sameLineDec = ln.match(/(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+\.\d{2})/i);
+          if (sameLineDec && sameLineDec[1]) {
+            addCandidate(parseFloat(sameLineDec[1].replace(/,/g, '')), 140);
+          }
+          // Check immediately following line (where big ₹736.00 sits below "Amount to pay")
+          const nextLn = allLinesToCheck[i + 1] || '';
+          if (nextLn && !isDateOrNoiseLine(nextLn)) {
+            const nextDec = nextLn.match(/(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+\.\d{2})/i);
+            if (nextDec && nextDec[1]) {
+              addCandidate(parseFloat(nextDec[1].replace(/,/g, '')), 160);
             }
           }
         }
+
+        // Check bottom button like "Pay ₹736.00" or "Pay 736.00"
+        const payBtnMatch = ln.match(/\bPAY\s*(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+(?:\.\d{2})?)/i);
+        if (payBtnMatch && payBtnMatch[1]) {
+          addCandidate(parseFloat(payBtnMatch[1].replace(/,/g, '')), 150);
+        }
+
+        // General decimal currency pattern on non-date lines (handles ₹ misread as 2/7 before 3-4 digits + .00)
+        const decMatches = [...ln.matchAll(/(?:₹|RS\.?|INR)?\s*([0-9,]+\.\d{2})\b/gi)];
+        decMatches.forEach(m => {
+          let rawNum = m[1].replace(/,/g, '');
+          // If ₹ symbol was OCR'd as leading '2' or '7' glued to amount without space (e.g. ₹736.00 -> 2736.00)
+          if (/^2\d{3}\.\d{2}$/.test(rawNum) && !ln.includes('₹')) {
+            const stripped = parseFloat(rawNum.slice(1));
+            addCandidate(stripped, 95);
+          }
+          addCandidate(parseFloat(rawNum), 110);
+        });
       }
 
-      if (!billAmt) {
-        const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
-        if (allDecimals.length) billAmt = Math.max(...allDecimals);
+      let billAmt = 0;
+      if (candidateScores.length > 0) {
+        candidateScores.sort((a, b) => b.score - a.score);
+        billAmt = candidateScores[0].val;
       }
 
       return {
@@ -2919,11 +2996,13 @@
         const worker = await Tesseract.createWorker('eng');
         for (let i = 0; i < files.length; i++) {
           statusText.textContent = files.length > 1
-            ? `AI OCR Scanning Bill ${i + 1} of ${files.length}...`
-            : 'Enhancing clarity & AI validating bill...';
-          const processedImg = await preprocessImageForOCR(files[i]);
-          const ret = await worker.recognize(processedImg);
-          const validated = parseAndValidateBillOCR(ret.data.text);
+            ? `AI Zoom & OCR Scanning Bill ${i + 1} of ${files.length}...`
+            : 'AI Zooming digits & validating bill amount...';
+          const processedImg = await preprocessImageForOCR(files[i], false);
+          const zoomedCenterImg = await preprocessImageForOCR(files[i], true);
+          const retFull = await worker.recognize(processedImg);
+          const retZoom = await worker.recognize(zoomedCenterImg);
+          const validated = parseAndValidateBillOCR(retFull.data, retZoom.data);
           validated.fileName = files[i].name;
           extractedResults.push(validated);
         }
