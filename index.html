@@ -370,6 +370,21 @@
   </style>
 </head>
 <body class="p-4 max-w-7xl mx-auto">
+  <!-- Auto PWA Install Popup Banner (Hides Browser Bars when Installed) -->
+  <div id="pwaAutoInstallBanner" class="hidden fixed inset-0 bg-black/80 items-center justify-center p-4 z-[95]">
+    <div class="queue-pop-card bg-slate-900 border-2 border-sky-400 rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
+      <img src="https://ibb.co/yF7PP6v4" alt="DiGi HuB" class="w-16 h-16 rounded-2xl mx-auto object-cover border-2 border-emerald-400 shadow-lg" onerror="this.style.display='none'" />
+      <div>
+        <h3 class="text-lg font-black text-white">📲 Install <span style="color:#00a8ff">DiGi</span> <span style="color:#00cc66">HuB</span> App</h3>
+        <p class="text-xs text-slate-300 mt-1">ബ്രൗസർ ബാറുകൾ ഇല്ലാതെ ഫുൾ-സ്ക്രീൻ ആപ്പായി ഉപയോഗിക്കാൻ ഇപ്പോൾ തന്നെ ഇൻസ്റ്റാൾ ചെയ്യൂ!</p>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button type="button" onclick="triggerPWAInstall()" class="grad flex-1 py-3 rounded-xl text-sm font-black cursor-pointer shadow-lg">✓ Install Now</button>
+        <button type="button" onclick="dismissInstallBanner()" class="card px-4 py-3 rounded-xl text-xs font-bold text-slate-300 cursor-pointer">Later</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="card rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
@@ -2723,21 +2738,54 @@
       });
     }
 
+    function isRunningStandalone() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function showAutoInstallPromptBanner() {
+      if (isRunningStandalone()) return;
+      const banner = $('pwaAutoInstallBanner');
+      if (banner) {
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      }
+    }
+
+    function dismissInstallBanner() {
+      const banner = $('pwaAutoInstallBanner');
+      if (banner) {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+    }
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
       const btn = $('installAppBtn');
       if (btn) btn.classList.remove('hidden');
+      showAutoInstallPromptBanner();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      dismissInstallBanner();
+      const btn = $('installAppBtn');
+      if (btn) btn.classList.add('hidden');
+      toast('DiGi HuB App installed in Fullscreen Mode!');
     });
 
     async function triggerPWAInstall() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') {
-        $('installAppBtn').classList.add('hidden');
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          $('installAppBtn').classList.add('hidden');
+          dismissInstallBanner();
+        }
+        deferredInstallPrompt = null;
+      } else {
+        toast('Browser Menu (⋮) → "Add to Home Screen / Install App" തിരഞ്ഞെടുക്കുക.', 'warn');
       }
-      deferredInstallPrompt = null;
     }
 
     function triggerFolderIcon() {
@@ -4106,6 +4154,7 @@
       calc();
       render();
       if (url.startsWith('https://')) fetchSheetData(true);
+      if (!isRunningStandalone()) { setTimeout(() => { if (deferredInstallPrompt) showAutoInstallPromptBanner(); }, 600); }
 
       $('passVerifyInp').addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); verifyPasswordAndRun(); }
