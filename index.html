@@ -2757,7 +2757,7 @@
       toast('Form cleared!', 'warn');
     }
 
-    function preprocessImageForOCR(file, zoomCropCenter = false) {
+    function preprocessImageForOCR(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -2765,39 +2765,28 @@
           const img = new Image();
           img.onload = () => {
             try {
-              const srcX = zoomCropCenter ? Math.round(img.width * 0.08) : 0;
-              const srcY = zoomCropCenter ? Math.round(img.height * 0.32) : 0;
-              const srcW = zoomCropCenter ? Math.round(img.width * 0.84) : img.width;
-              const srcH = zoomCropCenter ? Math.round(img.height * 0.34) : img.height;
-
-              const scale = zoomCropCenter ? 3.2 : (img.width < 1200 ? 2.4 : 1.6);
+              const scale = img.width < 1200 ? 2.2 : 1.5;
               const canvas = document.createElement('canvas');
-              canvas.width = Math.round(srcW * scale);
-              canvas.height = Math.round(srcH * scale);
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
               const ctx = canvas.getContext('2d');
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = 'high';
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, canvas.width, canvas.height);
-              ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
               const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const data = imgData.data;
 
-              // Detect if screenshot is Dark Mode (e.g., BHIM / GPay / PhonePe dark UI)
-              let lumSum = 0;
-              let sampleCount = 0;
+              // Auto-detect Dark Mode screenshots (average luminance < 120) and invert for high OCR accuracy
+              let totalLum = 0;
               for (let i = 0; i < data.length; i += 16) {
-                lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                sampleCount++;
+                totalLum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
               }
-              const isDarkTheme = (lumSum / Math.max(1, sampleCount)) < 115;
+              const isDarkBg = (totalLum / (data.length / 16)) < 120;
 
               for (let i = 0; i < data.length; i += 4) {
                 let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-                if (isDarkTheme) {
-                  gray = 255 - gray; // Invert dark UI to crisp black text on white background
-                }
+                if (isDarkBg) gray = 255 - gray;
                 let contrasted = (gray - 128) * 1.65 + 128;
                 contrasted = Math.max(0, Math.min(255, contrasted));
                 data[i] = data[i + 1] = data[i + 2] = contrasted;
@@ -2816,63 +2805,113 @@
       });
     }
 
-    function parseAndValidateBillOCR(ocrData, zoomedOcrData = null) {
-      const rawText = (ocrData && ocrData.text) ? ocrData.text : String(ocrData || '');
-      const upperText = rawText.toUpperCase();
-      const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+    function parseAndValidateBillOCR(rawText) {
+      const upperText = (rawText || '').toUpperCase();
+      const lines = (rawText || '').split('\n').map(l => l.trim()).filter(Boolean);
 
+      // 1. Auto-detect Service Type (Kerala State Electricity Board / KSEBL / KSEB)
       let detectedService = '';
-      if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL') || upperText.includes('AUTHORITY')) {
+      if (/KERALA\s*STATE\s*ELECTRICITY|ELECTRICITY\s*BOAR|KSEBL|KSEB|ELECTRICITY\s*BILLS|SECTION/i.test(upperText)) {
+        detectedService = 'KSEB';
+      } else if (upperText.includes('WATER') || upperText.includes('KWA') || upperText.includes('JAL')) {
         detectedService = 'WATER AUTHORITY';
       } else if (upperText.includes('BSNL') || upperText.includes('BROADBAND') || upperText.includes('LANDLINE')) {
         detectedService = 'INTERNET / WIFI';
       } else if (upperText.includes('GAS') || upperText.includes('INDANE') || upperText.includes('HP GAS') || upperText.includes('BHARAT GAS')) {
         detectedService = 'GAS BOOKING';
-      } else if (upperText.includes('KSEB') || upperText.includes('ELECTRICITY') || upperText.includes('SECTION')) {
-        detectedService = 'KSEB';
       }
 
+      // 2. Full Consumer Number starting with 11 (handles OCR spaces inside digits)
       let conNo = '';
-      const ksebMatch = upperText.match(/\b11\d{11}\b/);
-      if (ksebMatch) {
-        conNo = ksebMatch[0];
+      const spaced11Match = upperText.match(/\b1\s*1(?:\s*\d){11}\b/);
+      if (spaced11Match) {
+        conNo = spaced11Match[0].replace(/\s+/g, '');
         if (!detectedService) detectedService = 'KSEB';
       } else {
+        const any11Match = upperText.match(/\b11\d{9,13}\b/);
+        if (any11Match) {
+          conNo = any11Match[0];
+          if (!detectedService) detectedService = 'KSEB';
+        }
+      }
+
+      if (!conNo) {
         for (let i = 0; i < lines.length; i++) {
           if (/CONSUMER\s*(NO|NUMBER|ID|CODE)|CONS\.?\s*NO|ACCOUNT\s*NO/i.test(lines[i])) {
-            const inlineTokens = lines[i].replace(/.*?(CONSUMER\s*(NO|NUMBER|ID|CODE)|CONS\.?\s*NO|ACCOUNT\s*NO)[:\.\-\s]*/i, '').match(/[A-Z0-9\-\/]{6,18}/g);
-            const validInline = inlineTokens && inlineTokens.find(x => /\d{5,}/.test(x));
-            if (validInline) { conNo = validInline; break; }
+            const inlineDigits = lines[i].replace(/.*?(CONSUMER\s*(NO|NUMBER|ID|CODE)|CONS\.?\s*NO|ACCOUNT\s*NO)[:\.\-\s]*/i, '').match(/\d[\d\s]{7,16}\d/);
+            if (inlineDigits) { conNo = inlineDigits[0].replace(/\s+/g, ''); break; }
             if (lines[i + 1]) {
-              const nextTokens = lines[i + 1].match(/[A-Z0-9\-\/]{6,18}/g);
-              const validNext = nextTokens && nextTokens.find(x => /\d{5,}/.test(x));
-              if (validNext) { conNo = validNext; break; }
+              const nextDigits = lines[i + 1].match(/\d[\d\s]{7,16}\d/);
+              if (nextDigits) { conNo = nextDigits[0].replace(/\s+/g, ''); break; }
             }
           }
         }
-        if (!conNo) {
-          const longDigitMatch = upperText.match(/\b\d{10,15}\b/);
-          if (longDigitMatch) conNo = longDigitMatch[0];
-        }
       }
 
+      // 3. Full Multi-Line Customer Name Capture (Captures 1, 2, or 3+ lines completely including initials/suffixes)
       let custName = '';
+      const stopSectionRegex = /SHOW\s*DETAILS|BILL\s*FOR|AMOUNT\s*TO\s*PAY|DUE\s*ON|NEVER\s*MISS|SETUP\s*AUTOPAY|BHARAT\s*CONNECT|PAY\s*₹|BILL\s*DATE|BILL\s*NUMBER|CONSUMER\s*(NO|NUMBER|ID)/i;
+
       for (let i = 0; i < lines.length; i++) {
         if (/CUSTOMER\s*NAME|CONSUMER\s*NAME|^NAME\s*[:\-]/i.test(lines[i])) {
-          const afterLabel = lines[i].replace(/.*?(CUSTOMER\s*NAME|CONSUMER\s*NAME|NAME)[:\.\-\s]*/i, '').trim();
-          if (afterLabel.length >= 3 && !/CONSUMER|NUMBER|ID|BILL|DATE/i.test(afterLabel)) {
-            custName = afterLabel;
-            break;
-          } else if (lines[i + 1]) {
-            let nextLine = lines[i + 1].replace(conNo, '').trim();
-            if (nextLine.length >= 3 && !/CONSUMER|NUMBER|ID|BILL|DATE/i.test(nextLine)) {
-              custName = nextLine;
+          let collectedParts = [];
+
+          // Check inline text after label on same line
+          let afterLabel = lines[i].replace(/.*?(CUSTOMER\s*NAME|CONSUMER\s*NAME|NAME)[:\.\-\s]*/i, '').toUpperCase();
+          if (conNo) afterLabel = afterLabel.replace(conNo, '').trim();
+          afterLabel = afterLabel.replace(/\b11\d{8,13}\b/g, '').replace(/[^A-Z\s\.\/\&]/g, '').trim();
+          if (afterLabel.length >= 2 && !stopSectionRegex.test(afterLabel)) {
+            collectedParts.push(afterLabel);
+          }
+
+          // Collect subsequent lines (1, 2, 3+ lines) until next UI section or digits
+          for (let k = 1; k <= 4 && (i + k) < lines.length; k++) {
+            const rawNext = lines[i + k].toUpperCase();
+            if (stopSectionRegex.test(rawNext)) break;
+            if (/^\d{4,}$/.test(rawNext.replace(/\s+/g, ''))) break;
+
+            let cleanedLine = rawNext;
+            if (conNo) cleanedLine = cleanedLine.replace(conNo, '').trim();
+            cleanedLine = cleanedLine.replace(/\b11\d{8,13}\b/g, '').replace(/[^A-Z\s\.\/\&]/g, '').trim();
+
+            if (cleanedLine.length >= 2 && !stopSectionRegex.test(cleanedLine)) {
+              collectedParts.push(cleanedLine);
+            } else if (collectedParts.length > 0) {
               break;
             }
           }
+
+          if (collectedParts.length > 0) {
+            custName = collectedParts.join(' ').replace(/\s+/g, ' ').trim();
+            break;
+          }
         }
       }
-      custName = custName.replace(/[^A-Z\s\.]/gi, '').trim().toUpperCase();
+
+      // Fallback if label wasn't matched: check consumer number line and following lines
+      if (!custName && conNo) {
+        const conIdx = lines.findIndex(l => l.replace(/\s+/g, '').includes(conNo));
+        if (conIdx !== -1) {
+          let fallbackParts = [];
+          const sameLineName = lines[conIdx].toUpperCase().replace(/\d+/g, '').replace(/[^A-Z\s\.]/g, '').trim();
+          if (sameLineName.length >= 2 && !stopSectionRegex.test(sameLineName)) {
+            fallbackParts.push(sameLineName);
+          }
+          for (let k = 1; k <= 3 && (conIdx + k) < lines.length; k++) {
+            const nextRaw = lines[conIdx + k].toUpperCase();
+            if (stopSectionRegex.test(nextRaw)) break;
+            const cleaned = nextRaw.replace(/[^A-Z\s\.]/g, '').trim();
+            if (cleaned.length >= 2 && !stopSectionRegex.test(cleaned)) {
+              fallbackParts.push(cleaned);
+            } else {
+              break;
+            }
+          }
+          if (fallbackParts.length > 0) {
+            custName = fallbackParts.join(' ').replace(/\s+/g, ' ').trim();
+          }
+        }
+      }
 
       if (conNo) {
         const dbMatch = bills.find(b => String(b.consumerNumber || '').trim().toUpperCase() === conNo);
@@ -2882,96 +2921,36 @@
         }
       }
 
-      // AI Smart Amount Extractor: Ignores dates (e.g., "DUE ON 30TH NOV", "2026") & prioritizes enlarged hero amount
-      const isDateOrNoiseLine = (lineStr) => {
-        const u = String(lineStr || '').toUpperCase();
-        if (/DUE\s*ON|DUE\s*DATE|BILL\s*DATE|BILL\s*FOR|\b\d{1,2}(?:ST|ND|RD|TH)\b|\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\b|\b202[4-9]\b/i.test(u)) {
-          return true;
-        }
-        return false;
-      };
-
-      const candidateScores = [];
-      const addCandidate = (val, score) => {
-        if (!isNaN(val) && val > 0 && val < 500000) {
-          if (conNo && String(Math.floor(val)) === conNo) return;
-          candidateScores.push({ val, score });
-        }
-      };
-
-      // 1. Inspect Tesseract Word Bounding Boxes to find the largest font-height amount (e.g., big ₹736.00)
-      const inspectWords = (dataObj, weightBoost = 0) => {
-        if (!dataObj || !Array.isArray(dataObj.words)) return;
-        dataObj.words.forEach(w => {
-          const txt = String(w.text || '').trim();
-          const lineTxt = (w.line && w.line.text) ? w.line.text : txt;
-          if (isDateOrNoiseLine(lineTxt)) return;
-          // Match currency numbers like ₹736.00, 2736.00 (misread ₹ as 2/7), 736.00, 1,250.50
-          const numMatch = txt.match(/^(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?([0-9,]+\.\d{2})$/i) || txt.match(/^(?:₹|RS\.?|INR)([0-9,]+(?:\.\d{1,2})?)$/i);
-          if (numMatch && numMatch[1]) {
-            const parsed = parseFloat(numMatch[1].replace(/,/g, ''));
-            const bboxHeight = w.bbox ? (w.bbox.y1 - w.bbox.y0) : 20;
-            let score = bboxHeight * 3 + weightBoost;
-            if (txt.includes('.')) score += 45; // Decimals (.00) are strong bill amount indicators
-            if (/₹|RS|INR/i.test(txt) || /₹|RS|INR/i.test(lineTxt)) score += 35;
-            if (/PAY|AMOUNT|TOTAL|DUE/i.test(lineTxt)) score += 30;
-            addCandidate(parsed, score);
+      // 4. Amount to Pay Extraction
+      let billAmt = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (/AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE/i.test(lines[i])) {
+          const sameLineMatch = lines[i].match(/(?:₹|RS\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)/i);
+          if (sameLineMatch && parseFloat(sameLineMatch[1].replace(/,/g, '')) > 0) {
+            billAmt = parseFloat(sameLineMatch[1].replace(/,/g, ''));
+            break;
           }
-        });
-      };
-
-      inspectWords(ocrData, 0);
-      if (zoomedOcrData) inspectWords(zoomedOcrData, 25);
-
-      // 2. Line-by-line semantic check (strictly skipping date lines like "DUE ON 30TH NOV")
-      const allLinesToCheck = [
-        ...lines,
-        ...((zoomedOcrData && zoomedOcrData.text) ? zoomedOcrData.text.split('\n').map(l => l.trim()).filter(Boolean) : [])
-      ];
-
-      for (let i = 0; i < allLinesToCheck.length; i++) {
-        const ln = allLinesToCheck[i];
-        if (isDateOrNoiseLine(ln)) continue;
-
-        if (/AMOUNT\s*TO\s*PAY|NET\s*AMOUNT|TOTAL\s*AMOUNT|NET\s*PAYABLE|PAYABLE\s*AMOUNT|BILL\s*AMOUNT|TOTAL\s*DUE|AMOUNT\s*DUE/i.test(ln)) {
-          // Check same line first
-          const sameLineDec = ln.match(/(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+\.\d{2})/i);
-          if (sameLineDec && sameLineDec[1]) {
-            addCandidate(parseFloat(sameLineDec[1].replace(/,/g, '')), 140);
-          }
-          // Check immediately following line (where big ₹736.00 sits below "Amount to pay")
-          const nextLn = allLinesToCheck[i + 1] || '';
-          if (nextLn && !isDateOrNoiseLine(nextLn)) {
-            const nextDec = nextLn.match(/(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+\.\d{2})/i);
-            if (nextDec && nextDec[1]) {
-              addCandidate(parseFloat(nextDec[1].replace(/,/g, '')), 160);
+          if (lines[i + 1]) {
+            const nextLineMatch = lines[i + 1].match(/(?:₹|RS\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)/i);
+            if (nextLineMatch && parseFloat(nextLineMatch[1].replace(/,/g, '')) > 0) {
+              billAmt = parseFloat(nextLineMatch[1].replace(/,/g, ''));
+              break;
             }
           }
         }
-
-        // Check bottom button like "Pay ₹736.00" or "Pay 736.00"
-        const payBtnMatch = ln.match(/\bPAY\s*(?:₹|RS\.?|INR|2(?=[1-9]\d{1,4}\.\d{2}))?\s*([0-9,]+(?:\.\d{2})?)/i);
-        if (payBtnMatch && payBtnMatch[1]) {
-          addCandidate(parseFloat(payBtnMatch[1].replace(/,/g, '')), 150);
-        }
-
-        // General decimal currency pattern on non-date lines (handles ₹ misread as 2/7 before 3-4 digits + .00)
-        const decMatches = [...ln.matchAll(/(?:₹|RS\.?|INR)?\s*([0-9,]+\.\d{2})\b/gi)];
-        decMatches.forEach(m => {
-          let rawNum = m[1].replace(/,/g, '');
-          // If ₹ symbol was OCR'd as leading '2' or '7' glued to amount without space (e.g. ₹736.00 -> 2736.00)
-          if (/^2\d{3}\.\d{2}$/.test(rawNum) && !ln.includes('₹')) {
-            const stripped = parseFloat(rawNum.slice(1));
-            addCandidate(stripped, 95);
-          }
-          addCandidate(parseFloat(rawNum), 110);
-        });
       }
 
-      let billAmt = 0;
-      if (candidateScores.length > 0) {
-        candidateScores.sort((a, b) => b.score - a.score);
-        billAmt = candidateScores[0].val;
+      if (!billAmt) {
+        const payBtnMatch = upperText.match(/(?:PAY|₹|RS\.?|INR)\s*([0-9,]+(?:\.\d{1,2})?)/i);
+        if (payBtnMatch && payBtnMatch[1]) {
+          const parsed = parseFloat(payBtnMatch[1].replace(/,/g, ''));
+          if (!isNaN(parsed) && parsed > 0 && parsed < 500000) billAmt = parsed;
+        }
+      }
+
+      if (!billAmt) {
+        const allDecimals = [...upperText.matchAll(/\b([1-9]\d{0,5}\.\d{2})\b/g)].map(m => parseFloat(m[1]));
+        if (allDecimals.length) billAmt = Math.max(...allDecimals);
       }
 
       return {
@@ -2996,13 +2975,11 @@
         const worker = await Tesseract.createWorker('eng');
         for (let i = 0; i < files.length; i++) {
           statusText.textContent = files.length > 1
-            ? `AI Zoom & OCR Scanning Bill ${i + 1} of ${files.length}...`
-            : 'AI Zooming digits & validating bill amount...';
-          const processedImg = await preprocessImageForOCR(files[i], false);
-          const zoomedCenterImg = await preprocessImageForOCR(files[i], true);
-          const retFull = await worker.recognize(processedImg);
-          const retZoom = await worker.recognize(zoomedCenterImg);
-          const validated = parseAndValidateBillOCR(retFull.data, retZoom.data);
+            ? `AI OCR Scanning Bill ${i + 1} of ${files.length}...`
+            : 'Enhancing clarity & AI validating bill...';
+          const processedImg = await preprocessImageForOCR(files[i]);
+          const ret = await worker.recognize(processedImg);
+          const validated = parseAndValidateBillOCR(ret.data.text);
           validated.fileName = files[i].name;
           extractedResults.push(validated);
         }
