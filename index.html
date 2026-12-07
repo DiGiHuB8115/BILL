@@ -9,8 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/png" href="https://ibb.co/yF7PP6v4" />
-  <link rel="apple-touch-icon" href="https://ibb.co/yF7PP6v4" />
+  <link rel="icon" type="image/png" href="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" />
+  <link rel="apple-touch-icon" href="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -105,6 +105,16 @@
     @keyframes meridianWave {
       0% { transform: scaleX(0.35); transform-origin: center; }
       100% { transform: scaleX(1.05); transform-origin: center; }
+    }
+    .globe-sync-error {
+      border-radius: 9999px;
+      padding: 3px;
+      border: 2px solid #ef4444;
+      animation: globeRedBlink 1.1s infinite ease-in-out;
+    }
+    @keyframes globeRedBlink {
+      0%, 100% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.9); border-color: #f87171; opacity: 1; }
+      50% { box-shadow: 0 0 3px rgba(239, 68, 68, 0.2); border-color: rgba(248, 113, 113, 0.35); opacity: 0.45; }
     }
 
     /* Blinking Green NEW BILL Text */
@@ -231,12 +241,12 @@
 
     @media print {
       @page {
-        size: 105mm 148mm;
+        size: 148mm 105mm;
         margin: 0 !important;
       }
 
       html, body {
-        width: 105mm !important;
+        width: 148mm !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
@@ -245,41 +255,80 @@
         print-color-adjust: exact !important;
       }
 
-      /* Single-receipt modal print: 1 Bill = 1 single receipt on top half of A6, zero blank 2nd page */
-      body:not(.a6-batch-printing) * {
-        visibility: hidden;
+      /* Single-receipt modal print: strictly 1 physical A6 Landscape page, 1st bill centered in 0-74mm, 2nd half blank */
+      body:not(.a6-batch-printing),
+      body:not(.a6-batch-printing) > html {
+        height: 105mm !important;
+        min-height: 0 !important;
+        max-height: 105mm !important;
+        overflow: hidden !important;
       }
 
-      body:not(.a6-batch-printing) #printArea,
-      body:not(.a6-batch-printing) #printArea * {
-        visibility: visible;
+      body:not(.a6-batch-printing) > *:not(#modal) {
+        display: none !important;
+      }
+
+      body:not(.a6-batch-printing) #modal {
+        position: static !important;
+        display: block !important;
+        width: 148mm !important;
+        height: 104.6mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+      }
+
+      body:not(.a6-batch-printing) #modal > div {
+        max-width: none !important;
+        width: 148mm !important;
+        height: 104.6mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+      }
+
+      body:not(.a6-batch-printing) #modal > div > div:first-child,
+      body:not(.a6-batch-printing) #modal > div > div:last-child {
+        display: none !important;
+      }
+
+      body:not(.a6-batch-printing) #modal > div > div:nth-child(2) {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        display: flex !important;
+        justify-content: flex-start !important;
+        align-items: stretch !important;
+        width: 148mm !important;
+        height: 104.6mm !important;
       }
 
       body:not(.a6-batch-printing) #printArea {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 105mm !important;
-        height: 73.6mm !important;
+        width: 74mm !important;
+        height: 104.6mm !important;
         min-height: 0 !important;
-        max-height: 73.6mm !important;
+        max-height: 104.6mm !important;
         margin: 0 !important;
-        padding: 3.5mm 5mm !important;
+        padding: 4mm 3.5mm !important;
         box-sizing: border-box !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: center !important;
         overflow: hidden !important;
         box-shadow: none !important;
-        font-size: 8.2pt !important;
+        font-size: 7.8pt !important;
         line-height: 1.2 !important;
         border-top: 3px solid #00a8ff !important;
         border-bottom: 3px solid #00cc66 !important;
+        border-right: 1px solid #000000 !important;
       }
 
       body:not(.a6-batch-printing) #printArea #rDetails {
         gap: 1px !important;
-        font-size: 7.8pt !important;
+        font-size: 7.4pt !important;
       }
 
       body:not(.a6-batch-printing) #printArea #rDetails > div {
@@ -289,26 +338,27 @@
         margin-bottom: 0 !important;
       }
 
-      /* Batch / A6 Checkbox Print Mode: 1 Bill = Single Slot | 2 Bills = 2 Slots on 1 A6 Sheet (74mm Cut) */
+      /* Batch / A6 Checkbox Print Mode: A6 Landscape (148mm x 105mm), 74mm + 74mm Split with thin black line */
       body.a6-batch-printing > *:not(#a6MultiPrintArea) {
         display: none !important;
       }
 
       body.a6-batch-printing #a6MultiPrintArea {
         display: block !important;
-        width: 105mm !important;
+        width: 148mm !important;
         margin: 0 !important;
         padding: 0 !important;
       }
 
       .a6-print-sheet {
-        width: 105mm;
-        height: 147.6mm;
+        width: 148mm;
+        height: 104.6mm;
         box-sizing: border-box;
         margin: 0;
         padding: 0;
         display: flex;
-        flex-direction: column;
+        flex-direction: row;
+        align-items: stretch;
         background: #ffffff;
         overflow: hidden;
         page-break-inside: avoid;
@@ -326,44 +376,33 @@
       }
 
       .a6-half-slot {
-        width: 105mm;
-        height: 73.8mm;
+        width: 74mm;
+        height: 104.6mm;
         box-sizing: border-box;
-        padding: 3.5mm 5mm;
+        padding: 4mm 3.5mm;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        align-items: stretch;
+        align-items: center;
         position: relative;
         overflow: hidden;
       }
 
-      .a6-print-sheet.has-two .a6-half-slot:first-child {
-        border-bottom: 1px dashed #475569;
-      }
-
-      .a6-cut-marker {
-        position: absolute;
-        right: 4mm;
-        bottom: -2.2mm;
-        background: #ffffff;
-        padding: 0 3px;
-        font-size: 6.5pt;
-        font-weight: 700;
-        color: #475569;
+      .a6-half-slot:first-child {
+        border-right: 1px solid #000000;
       }
 
       .a6-slot-card {
         width: 100%;
         border-top: 3px solid #00a8ff;
         border-bottom: 3px solid #00cc66;
-        padding: 2mm 2.5mm;
+        padding: 2.5mm 2.5mm;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 1.2mm;
-        font-size: 7.8pt;
+        gap: 1.5mm;
+        font-size: 7.4pt;
         line-height: 1.2;
       }
     }
@@ -373,7 +412,7 @@
   <!-- Auto PWA Install Popup Banner (Hides Browser Bars when Installed) -->
   <div id="pwaAutoInstallBanner" class="hidden fixed inset-0 bg-black/80 items-center justify-center p-4 z-[95]">
     <div class="queue-pop-card bg-slate-900 border-2 border-sky-400 rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
-      <img src="https://ibb.co/yF7PP6v4" alt="DiGi HuB" class="w-16 h-16 rounded-2xl mx-auto object-cover border-2 border-emerald-400 shadow-lg" onerror="this.style.display='none'" />
+      <img src="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" alt="DiGi HuB" class="w-16 h-16 rounded-2xl mx-auto object-cover border-2 border-emerald-400 shadow-lg" onerror="this.style.display='none'" />
       <div>
         <h3 class="text-lg font-black text-white">📲 Install <span style="color:#00a8ff">DiGi</span> <span style="color:#00cc66">HuB</span> App</h3>
         <p class="text-xs text-slate-300 mt-1">ബ്രൗസർ ബാറുകൾ ഇല്ലാതെ ഫുൾ-സ്ക്രീൻ ആപ്പായി ഉപയോഗിക്കാൻ ഇപ്പോൾ തന്നെ ഇൻസ്റ്റാൾ ചെയ്യൂ!</p>
@@ -389,7 +428,7 @@
   <header class="card rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <div id="logoLongPressWrap" class="logo-hold-wrap w-11 h-11 shrink-0 border border-sky-400/50" title="Hold 5 seconds to upload & resize custom 512×512 PNG logo">
-        <img id="headerLogoImg" src="https://ibb.co/yF7PP6v4" alt="DiGi HuB" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+        <img id="headerLogoImg" src="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" alt="DiGi HuB" class="w-full h-full object-cover" onerror="this.style.display='none'" />
         <div id="logoHoldBar" class="logo-hold-progress"></div>
       </div>
       <input type="file" id="logo512FileInp" accept="image/*" class="hidden" onchange="process512LogoUpload(this)" />
@@ -404,6 +443,25 @@
     </div>
     <div class="flex items-center gap-2.5 flex-wrap">
       <button id="installAppBtn" type="button" onclick="triggerPWAInstall()" class="hidden grad px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer shadow">📲 Install App</button>
+      <button id="topGlobeBtn" type="button" onclick="fetchSheetData(false)" title="Sync Status (Spinning = Syncing, Red Blink = Offline/Error)" class="globe-sync-error flex items-center justify-center bg-slate-900/80 cursor-pointer transition-transform hover:scale-105">
+        <span id="topGlobeWrap" class="globe-3d-wrap">
+          <svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="topGlobe3D" cx="35%" cy="28%" r="72%">
+                <stop offset="0%" stop-color="#BAE6FD"/>
+                <stop offset="35%" stop-color="#0EA5E9"/>
+                <stop offset="72%" stop-color="#1D4ED8"/>
+                <stop offset="100%" stop-color="#090D16"/>
+              </radialGradient>
+            </defs>
+            <circle cx="18" cy="18" r="14" fill="url(#topGlobe3D)" stroke="#38BDF8" stroke-width="1.4"/>
+            <ellipse class="globe-meridian" cx="18" cy="18" rx="6.5" ry="14" stroke="#4ADE80" stroke-width="1.5"/>
+            <ellipse cx="18" cy="18" rx="14" ry="5.5" stroke="#7DD3FC" stroke-width="1.2"/>
+            <line x1="18" y1="4" x2="18" y2="32" stroke="#86EFAC" stroke-width="1.2"/>
+            <circle cx="13.5" cy="12" r="3" fill="#FFFFFF" fill-opacity="0.35"/>
+          </svg>
+        </span>
+      </button>
       <span id="badge" class="status-blink-red px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide">Sheet Not Connected</span>
       <button id="themeBtn" type="button" onclick="toggleTheme()" title="Switch Day / Night Mode" class="p-2.5 rounded-xl bg-amber-400/20 border-2 border-amber-400 text-amber-400 hover:bg-amber-400/30 hover:scale-105 transition-all cursor-pointer shadow-md flex items-center justify-center">
         <svg id="themeSunMoonIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
@@ -1017,6 +1075,11 @@
       <button type="button" onclick="openBrandingTester()" class="px-6 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold cursor-pointer flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50 shadow-xl hover:scale-[1.02] transition-transform">
         <span>👁️ Test Receipt & Edit Logos / Sign</span>
       </button>
+
+      <select id="paperSizeSelect" onchange="changePaperSize(this.value)" title="Select Print Paper Size (Default: A6 Landscape)" class="inp px-4 py-3.5 rounded-2xl text-sm font-extrabold border-2 border-sky-400/60 cursor-pointer">
+        <option value="A6">📄 Paper: A6 Landscape (148×105mm)</option>
+        <option value="A4">📄 Paper: A4 Portrait</option>
+      </select>
     </footer>
   </main>
 
@@ -1096,7 +1159,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="text-xs font-bold text-slate-300 block mb-1">Main Shop Logo (URL or PNG File)</label>
-            <input id="brandLogoInp" type="text" value="https://ibb.co/yF7PP6v4" placeholder="https://..." class="inp w-full px-3 py-2 rounded-xl text-xs font-mono mb-1.5" />
+            <input id="brandLogoInp" type="text" value="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" placeholder="https://..." class="inp w-full px-3 py-2 rounded-xl text-xs font-mono mb-1.5" />
             <input type="file" accept="image/png,image/*" onchange="uploadBrandImageFile(this, 'primary')" class="text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-500/25 file:text-sky-300 cursor-pointer" />
           </div>
           <div>
@@ -1217,14 +1280,14 @@
         <div id="printArea" class="shadow-xl text-xs leading-relaxed flex flex-col justify-between">
           <div class="flex items-center justify-between border-b-2 border-sky-600 pb-2 mb-2">
             <div class="flex items-center gap-1.5">
-              <img id="rLogoImg" src="https://ibb.co/yF7PP6v4" crossorigin="anonymous" alt="DiGi HuB" class="w-8 h-8 rounded-full object-cover border border-sky-500" onerror="this.style.display='none'" />
+              <img id="rLogoImg" src="https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png" alt="DiGi HuB" class="w-8 h-8 rounded-full object-cover border border-sky-500" onerror="this.style.display='none'" />
               <div>
                 <div class="font-black text-sm leading-none tracking-tight"><span style="color:#0284c7">DiGi</span> <span style="color:#059669">HuB</span></div>
                 <div class="text-[8px] font-bold text-slate-600 uppercase">Online Services</div>
               </div>
             </div>
             <div id="rSecondLogoWrap" class="hidden items-center justify-end">
-              <img id="rSecondLogoImg" src="" crossorigin="anonymous" alt="Partner Logo" class="h-8 max-w-[78px] object-contain" />
+              <img id="rSecondLogoImg" src="" alt="Partner Logo" class="h-8 max-w-[78px] object-contain" />
             </div>
           </div>
 
@@ -1337,7 +1400,7 @@
     let editingSrvIndex = null, selectedSrvIconKey = 'bolt', selectedSrvColorKey = 'amber';
     let isServiceSectionExpanded = false;
     let shareQueue = [], shareQueueIdx = 0;
-    let brandLogoUrl = 'https://ibb.co/yF7PP6v4';
+    let brandLogoUrl = 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
     let secondLogoUrl = '';
     let brandSignText = 'Auth. Sign - DiGi HuB';
     let currentPhoneSavedConsumers = [];
@@ -1818,7 +1881,7 @@
     }
 
     function saveBrandingSettings() {
-      brandLogoUrl = ($('brandLogoInp').value.trim()) || 'https://ibb.co/yF7PP6v4';
+      brandLogoUrl = ($('brandLogoInp').value.trim()) || 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
       secondLogoUrl = ($('secondLogoInp').value.trim()) || '';
       brandSignText = ($('brandSignInp').value.trim()) || 'Auth. Sign - DiGi HuB';
       try {
@@ -1831,7 +1894,7 @@
     }
 
     function resetBrandingSettings() {
-      brandLogoUrl = 'https://ibb.co/yF7PP6v4';
+      brandLogoUrl = 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
       secondLogoUrl = '';
       brandSignText = 'Auth. Sign - DiGi HuB';
       try {
@@ -1844,7 +1907,7 @@
     }
 
     function liveUpdateModalBranding() {
-      brandLogoUrl = ($('modalLogoInp').value.trim()) || 'https://ibb.co/yF7PP6v4';
+      brandLogoUrl = ($('modalLogoInp').value.trim()) || 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
       secondLogoUrl = ($('modalSecondLogoInp').value.trim()) || '';
       brandSignText = ($('modalSignInp').value.trim()) || 'Auth. Sign - DiGi HuB';
       try {
@@ -3353,7 +3416,14 @@
         bills = JSON.parse(localStorage.getItem('dh_bills') || '[]');
         url = localStorage.getItem('dh_url') || '';
         adminPass = localStorage.getItem('dh_pass') || '1234';
-        brandLogoUrl = localStorage.getItem('dh_brand_logo') || 'https://ibb.co/yF7PP6v4';
+        brandLogoUrl = localStorage.getItem('dh_brand_logo') || 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
+        if (brandLogoUrl.includes('ibb.co/yF7PP6v4')) {
+          brandLogoUrl = 'https://i.ibb.co/hFvg9KYy/Di-Gi-PAY.png';
+          localStorage.setItem('dh_brand_logo', brandLogoUrl);
+        }
+        const savedPaper = localStorage.getItem('dh_paper_size') || 'A6';
+        if ($('paperSizeSelect')) $('paperSizeSelect').value = savedPaper;
+        applyPaperSizeRule(savedPaper);
         secondLogoUrl = localStorage.getItem('dh_second_logo') || '';
         brandSignText = localStorage.getItem('dh_brand_sign') || 'Auth. Sign - DiGi HuB';
         const savedSrvs = JSON.parse(localStorage.getItem('dh_service_list_v2') || 'null');
@@ -3381,12 +3451,17 @@
       if ($('urlInp')) $('urlInp').value = url;
       const b = $('badge');
       if (!b) return;
+      const topBtn = $('topGlobeBtn');
+      const topWrap = $('topGlobeWrap');
       if (url.startsWith('https://')) {
         b.textContent = '● Sheet Connected';
         b.className = 'status-blink-green px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide';
+        if (topBtn) topBtn.classList.remove('globe-sync-error');
       } else {
         b.textContent = '● Sheet Not Connected';
         b.className = 'status-blink-red px-3.5 py-1.5 rounded-full text-xs font-extrabold tracking-wide';
+        if (topBtn) topBtn.classList.add('globe-sync-error');
+        if (topWrap) topWrap.classList.remove('globe-3d-spinning');
       }
     }
 
@@ -3944,6 +4019,8 @@
       const syncBtn = $('syncBtn');
       const syncLbl = $('syncBtnLabel');
       if (syncBtn) syncBtn.classList.add('is-syncing');
+      if ($('topGlobeWrap')) $('topGlobeWrap').classList.add('globe-3d-spinning');
+      if ($('topGlobeBtn')) $('topGlobeBtn').classList.remove('globe-sync-error');
       if (syncLbl && !silent) syncLbl.textContent = 'Syncing...';
 
       try {
@@ -3961,9 +4038,11 @@
         }
       } catch (e) {
         if (!silent) toast('Failed to read from Sheet', 'err');
+        if ($('topGlobeBtn')) $('topGlobeBtn').classList.add('globe-sync-error');
       } finally {
         isSyncing = false;
         if (syncBtn) syncBtn.classList.remove('is-syncing');
+        if ($('topGlobeWrap')) $('topGlobeWrap').classList.remove('globe-3d-spinning');
         if (syncLbl) syncLbl.textContent = 'Sync Sheet';
       }
     }
@@ -4019,13 +4098,13 @@
 
     function buildSingleA6SlotCardHTML(item) {
       const secLogoHtml = (secondLogoUrl && secondLogoUrl.trim())
-        ? `<img src="${esc(secondLogoUrl.trim())}" crossorigin="anonymous" alt="Partner Logo" style="height:22px;max-width:65px;object-fit:contain;" />`
+        ? `<img src="${esc(secondLogoUrl.trim())}" alt="Partner Logo" style="height:22px;max-width:65px;object-fit:contain;" />`
         : '';
       return `
         <div class="a6-slot-card">
           <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #0284c7;padding-bottom:1.2mm;">
             <div style="display:flex;align-items:center;gap:5px;">
-              <img src="${esc(brandLogoUrl)}" crossorigin="anonymous" alt="DiGi HuB" style="width:22px;height:22px;border-radius:999px;object-fit:cover;border:1px solid #0ea5e9;" onerror="this.style.display='none'" />
+              <img src="${esc(brandLogoUrl)}" alt="DiGi HuB" style="width:22px;height:22px;border-radius:999px;object-fit:cover;border:1px solid #0ea5e9;" onerror="this.style.display='none'" />
               <div>
                 <div style="font-weight:900;font-size:9.5pt;line-height:1;"><span style="color:#0284c7">DiGi</span> <span style="color:#059669">HuB</span></div>
                 <div style="font-size:6pt;font-weight:700;color:#475569;text-transform:uppercase;">Online Services</div>
@@ -4084,9 +4163,10 @@
           <div class="a6-print-sheet ${hasTwo ? 'has-two' : 'has-one'}">
             <div class="a6-half-slot">
               ${buildSingleA6SlotCardHTML(first)}
-              ${hasTwo ? '<span class="a6-cut-marker">✂ CUT (74mm)</span>' : ''}
             </div>
-            ${hasTwo ? `<div class="a6-half-slot">${buildSingleA6SlotCardHTML(second)}</div>` : ''}
+            <div class="a6-half-slot">
+              ${hasTwo ? buildSingleA6SlotCardHTML(second) : ''}
+            </div>
           </div>
         `;
       }
@@ -4143,6 +4223,27 @@
         fetchSheetData(true);
       }
     }, 30000);
+
+    function applyPaperSizeRule(size) {
+      let styleEl = document.getElementById('dynamicPageStyle');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamicPageStyle';
+        document.head.appendChild(styleEl);
+      }
+      if (size === 'A4') {
+        styleEl.textContent = '@media print { @page { size: A4 portrait; margin: 10mm !important; } }';
+      } else {
+        styleEl.textContent = '@media print { @page { size: 148mm 105mm; margin: 0 !important; } }';
+      }
+    }
+
+    function changePaperSize(val) {
+      const size = val === 'A4' ? 'A4' : 'A6';
+      try { localStorage.setItem('dh_paper_size', size); } catch (e) {}
+      applyPaperSizeRule(size);
+      toast(`Paper size set to ${size === 'A6' ? 'A6 Landscape (148×105mm)' : 'A4 Portrait'}`);
+    }
 
     function initApp() {
       updateClock();
